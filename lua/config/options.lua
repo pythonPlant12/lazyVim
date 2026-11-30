@@ -23,6 +23,10 @@ vim.opt.guicursor = table.concat({
 vim.o.winborder = "rounded"
 vim.o.switchbuf = "useopen" -- reuse an open window when switching to a buffer
 
+-- The cursor reaches one position past the last char in normal mode, so
+-- Backspace deletes the last char there.
+vim.o.virtualedit = "onemore"
+
 -- LazyVim fills deleted-line gaps in diffs with "╱"; blank it so those lines
 -- read as a plain red background instead of white diagonal hatching.
 vim.opt.fillchars:append({ diff = " " })

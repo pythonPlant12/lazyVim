@@ -335,7 +335,7 @@ keymaps.set({ "n", "v" }, "B", function()
     vim.cmd("normal! ^")
   end
 end, { desc = "Go to beginning of line (toggle ^/0)" })
-keymaps.set("n", "W", "$", { desc = "Go to end of line" })
+keymaps.set("n", "W", "$l", { desc = "Go past the end of line" })
 keymaps.set("v", "W", "$", { desc = "Go to end of line" })
 
 -- Hover (show definition/error)
