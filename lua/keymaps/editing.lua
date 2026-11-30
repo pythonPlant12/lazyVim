@@ -489,8 +489,8 @@ keymaps.set("n", "<leader>ce", function()
   })
 end, { desc = "ESLint fix file" })
 
-keymaps.set("n", "<C-j>", ":tabprev<CR>", { desc = "Previous tab" })
-keymaps.set("n", "<C-k>", ":tabnext<CR>", { desc = "Next tab" })
+keymaps.set("n", "<C-j>", "<Cmd>tabprev<CR>", { desc = "Previous tab" })
+keymaps.set("n", "<C-k>", "<Cmd>tabnext<CR>", { desc = "Next tab" })
 keymaps.set("n", "<C-S-h>", function()
   if vim.fn.tabpagenr() > 1 then vim.cmd("tabmove -1") end
 end, { desc = "Move tab left" })

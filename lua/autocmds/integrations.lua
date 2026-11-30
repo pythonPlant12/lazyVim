@@ -48,12 +48,12 @@ local function bind_lazygit_tab_nav(buf)
     silent = true,
     desc = "Next tab from LazyGit",
   })
-  vim.keymap.set("n", "<C-j>", ":tabprev<CR>", {
+  vim.keymap.set("n", "<C-j>", "<Cmd>tabprev<CR>", {
     buffer = buf,
     silent = true,
     desc = "Previous tab from LazyGit",
   })
-  vim.keymap.set("n", "<C-k>", ":tabnext<CR>", {
+  vim.keymap.set("n", "<C-k>", "<Cmd>tabnext<CR>", {
     buffer = buf,
     silent = true,
     desc = "Next tab from LazyGit",
