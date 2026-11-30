@@ -639,11 +639,19 @@ local function has_inline_preview()
   return #vim.api.nvim_buf_get_extmarks(bufnr, ns_inline, 0, -1, { limit = 1 }) > 0
 end
 
+-- The jump's CursorMoved clears the preview before gitsigns would show it on
+-- the next hunk, so the line diff opens there again after the jump.
+local function nav_line_diff(direction)
+  require("gitsigns").nav_hunk(direction, { preview = false }, function()
+    vim.schedule(preview_line_diff)
+  end)
+end
+
 keymaps.set("n", "n", function()
   if vim.wo.diff then
     vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("]c", true, false, true), "n", false)
   elseif has_inline_preview() then
-    require("gitsigns").nav_hunk("next")
+    nav_line_diff("next")
   else
     vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("n", true, false, true), "n", false)
   end
@@ -653,7 +661,7 @@ keymaps.set("n", "N", function()
   if vim.wo.diff then
     vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("[c", true, false, true), "n", false)
   elseif has_inline_preview() then
-    require("gitsigns").nav_hunk("prev")
+    nav_line_diff("prev")
   else
     vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("N", true, false, true), "n", false)
   end
