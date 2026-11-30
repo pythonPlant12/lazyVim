@@ -132,6 +132,24 @@ keymaps.set("n", "cb", '"_cb', opts)
 keymaps.set("n", "x", '"+x', opts)
 keymaps.set("n", "X", '"+X', opts)
 keymaps.set("n", "s", '"_s', opts)
+-- Backspace deletes the char before the cursor, Shift+Backspace the word before it.
+-- On the first char Backspace joins the line to the one above, as in insert mode,
+-- and the cursor stays on the same char.
+keymaps.set("n", "<BS>", function()
+  for _ = 1, vim.v.count1 do
+    local lnum = vim.fn.line(".")
+    if vim.fn.col(".") > 1 then
+      -- One char at a time: with a count before the register, Neovim 0.13-dev
+      -- squares it for X.
+      vim.cmd.normal({ '"_X', bang = true })
+    elseif lnum > 1 then
+      local prev_len = #vim.fn.getline(lnum - 1)
+      vim.cmd.normal({ "kgJ", bang = true })
+      vim.fn.cursor(lnum - 1, prev_len + 1)
+    end
+  end
+end, { silent = true, desc = "Delete previous char" })
+keymaps.set("n", "<S-BS>", '"_db', { noremap = true, silent = true, desc = "Delete previous word" })
 keymaps.set("v", "d", '"_d', opts)
 keymaps.set("v", "D", '"_D', opts)
 keymaps.set("v", "c", '"_c', opts)
