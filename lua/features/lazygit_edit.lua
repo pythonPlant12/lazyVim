@@ -273,10 +273,16 @@ function M.open_lazygit()
   M.configure_lazygit()
   local dir = lazygit_cwd(LazyVim.root.git())
   seen = { dir = dir, head = git_head(dir) }
+  -- LazyGit draws the graph path of the selected commit in bright white (15),
+  -- with no setting for it, and the hashes in yellow (3): both get the theme's
+  -- warning color.
+  local warn = vim.api.nvim_get_hl(0, { name = "DiagnosticWarn", link = false }).fg
+  local path_color = warn and ("#%06x"):format(warn)
   local term = Snacks.lazygit({
     cwd = dir,
     env = { LAZYGIT_NEW_DIR_FILE = lazygit_dir_file },
     win = {
+      b = { terminal_color_3 = path_color, terminal_color_15 = path_color },
       on_close = function()
         vim.schedule(follow_lazygit)
       end,
