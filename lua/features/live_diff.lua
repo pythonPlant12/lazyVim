@@ -257,26 +257,21 @@ local function matching_line(win, target)
   return lnum + offset
 end
 
--- From a diff window: open its working file in a new tab, on the line that
--- matches the cursor line. The diff stays in its tab.
+-- A diff view names each of its windows here: closers[win](line) closes the
+-- view and puts the working file's window on that line.
+M.closers = {}
+
+-- From a window of a diff view: close the view and stay on its working file,
+-- in the same tab, on the line that matches the cursor line.
 function M.open_working_file(win)
   win = win or vim.api.nvim_get_current_win()
-  local path = working_file(win)
-  if not (path and vim.uv.fs_stat(path)) then
+  local path, close = working_file(win), M.closers[win]
+  if not (close and path and vim.uv.fs_stat(path)) then
     return vim.notify("No working file for this diff", vim.log.levels.WARN, { title = "Git Diff" })
   end
   local target = vim.fn.bufadd(path)
   vim.fn.bufload(target)
-  local line = matching_line(win, target)
-  -- Not `tab sbuffer`: with 'switchbuf' it goes to a window that shows the file.
-  vim.cmd("tab split")
-  vim.api.nvim_win_set_buf(0, target)
-  -- The new window copies the diff options and side colors of the diff window.
-  vim.cmd("diffoff")
-  vim.wo.scrollbind, vim.wo.cursorbind, vim.wo.winhighlight = false, false, ""
-  vim.bo[target].buflisted = true
-  pcall(vim.api.nvim_win_set_cursor, 0, { line, 0 })
-  vim.cmd("normal! zvzz")
+  close(matching_line(win, target))
 end
 
 local function first_hunk(other_buf)
@@ -343,6 +338,11 @@ function M.pick(picker_opts)
   local show_timer = assert(vim.uv.new_timer())
   -- Original view of the file window, restored when the picker is cancelled.
   local orig_view = vim.api.nvim_win_call(main_win, vim.fn.winsaveview)
+  local function restore_view()
+    if vim.api.nvim_win_is_valid(main_win) then
+      vim.api.nvim_win_call(main_win, function() vim.fn.winrestview(orig_view) end)
+    end
+  end
 
   -- Windows already in diff mode before the preview (unrelated diffs stay
   -- untouched by the close-time cleanup below).
@@ -410,6 +410,8 @@ function M.pick(picker_opts)
     end
     pcall(vim.api.nvim_del_autocmd, close_autocmd)
     diff_bar.clear(main_win, preview.win)
+    M.closers[main_win] = nil
+    if preview.win then M.closers[preview.win] = nil end
     -- Tear down so the file window survives no matter which side was closed:
     -- if the file window is gone, the preview window becomes the file window.
     if preview.win and vim.api.nvim_win_is_valid(preview.win) then
@@ -481,13 +483,20 @@ function M.pick(picker_opts)
         orig_view = vim.api.nvim_win_call(main_win, vim.fn.winsaveview)
         vim.schedule(function()
           close_diff()
-          if vim.api.nvim_win_is_valid(main_win) then
-            vim.api.nvim_win_call(main_win, function() vim.fn.winrestview(orig_view) end)
-          end
+          restore_view()
         end)
       end
     end,
   })
+
+  -- E: the working file stays, on `line`. Not on_quit: it closes the tab.
+  local function close_onto(line)
+    close_diff()
+    -- A list that was open closes later and restores this view then.
+    orig_view = { lnum = line, col = 0 }
+    restore_view()
+  end
+  M.closers[main_win] = close_onto
 
   -- q in either diff pane closes the commit list and the diff, like <C-g>fd.
   local function close_with_q()
@@ -536,6 +545,7 @@ function M.pick(picker_opts)
     preview.buf = revision_buf(preview.buf, lines)
     if not (preview.win and vim.api.nvim_win_is_valid(preview.win)) then
       preview.win = vim.api.nvim_open_win(preview.buf, false, { split = "left", win = main_win })
+      M.closers[preview.win] = close_onto
       bind(preview.win)
       bind(main_win)
       vim.keymap.set("n", "q", close_with_q, { buffer = main_buf, silent = true })
@@ -688,11 +698,8 @@ function M.pick(picker_opts)
           vim.api.nvim_set_current_win(main_win)
         end
       end,
-      -- From the file's window, so the new tab does not copy the list's options.
       open_working_file = function()
-        if not vim.api.nvim_win_is_valid(main_win) then return end
-        vim.api.nvim_set_current_win(main_win)
-        M.open_working_file(main_win)
+        if vim.api.nvim_win_is_valid(main_win) then M.open_working_file(main_win) end
       end,
       -- j/k and the arrows skip dimmed rows.
       list_down = function(picker) step(picker, 1) end,
@@ -778,9 +785,7 @@ function M.pick(picker_opts)
       vim.schedule(function()
         if not item then
           preview_close()
-          if vim.api.nvim_win_is_valid(main_win) then
-            vim.api.nvim_win_call(main_win, function() vim.fn.winrestview(orig_view) end)
-          end
+          restore_view()
           return
         end
         if picker_opts.keep_diff then
@@ -803,9 +808,7 @@ function M.pick(picker_opts)
       vim.schedule(function()
         preview_close()
         vim.schedule(function()
-          if vim.api.nvim_win_is_valid(main_win) then
-            vim.api.nvim_win_call(main_win, function() vim.fn.winrestview(orig_view) end)
-          end
+          restore_view()
         end)
       end)
     end,
