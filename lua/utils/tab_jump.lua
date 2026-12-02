@@ -17,29 +17,23 @@ local function canonical(path)
   return normalized:gsub("[\\/]$", "")
 end
 
--- Return tab handles to search, putting OTHER tabs before the current one so an
--- existing copy elsewhere is preferred over the current tab.
-local function ordered_tabs(prefer_other_tabs)
+-- Tabs to search: the current one first. With others_first it goes last, so
+-- a copy in another tab wins (after a jumplist motion the current window
+-- always shows the buffer).
+local function ordered_tabs(others_first)
   local current = vim.api.nvim_get_current_tabpage()
-  local tabs = vim.api.nvim_list_tabpages()
-  if prefer_other_tabs == false then
-    return tabs
-  end
-
-  local ordered = {}
-  for _, tab in ipairs(tabs) do
-    if tab ~= current then
-      ordered[#ordered + 1] = tab
-    end
-  end
-  ordered[#ordered + 1] = current
-  return ordered
+  local tabs = vim.tbl_filter(function(tab) return tab ~= current end, vim.api.nvim_list_tabpages())
+  table.insert(tabs, others_first and #tabs + 1 or 1, current)
+  return tabs
 end
 
 -- Skip floats and picker preview windows; only jump to real editing windows.
-local function find_visible(match, opts)
-  for _, tab in ipairs(ordered_tabs(opts and opts.prefer_other_tabs)) do
-    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(tab)) do
+local function find_visible(match, others_first)
+  for _, tab in ipairs(ordered_tabs(others_first)) do
+    local wins = vim.api.nvim_tabpage_list_wins(tab)
+    -- The window in use first: it stays when it shows the target.
+    if not others_first then table.insert(wins, 1, vim.api.nvim_tabpage_get_win(tab)) end
+    for _, win in ipairs(wins) do
       local cfg = vim.api.nvim_win_get_config(win)
       if cfg.relative == "" and not vim.w[win].snacks_picker_preview then
       local buf = vim.api.nvim_win_get_buf(win)
@@ -85,18 +79,19 @@ local function goto_visible(tab, win, bufnr, opts)
   return true
 end
 
--- Locate the tab/window currently displaying the given buffer number.
-function M.find_visible_buf(bufnr, opts)
+-- Locate the tab/window currently displaying the given buffer number, other tabs first.
+function M.find_visible_buf(bufnr)
   if not bufnr or bufnr <= 0 or not vim.api.nvim_buf_is_valid(bufnr) then
     return nil, nil, nil
   end
   return find_visible(function(buf)
     return buf == bufnr
-  end, opts)
+  end, true)
 end
 
--- Locate the tab/window currently displaying the buffer for the given file path.
-function M.find_visible_path(path, opts)
+-- Locate the tab/window currently displaying the buffer for the given file
+-- path, the current window and tab first.
+function M.find_visible_path(path)
   local target = canonical(path)
   if not target then
     return nil, nil, nil
@@ -104,18 +99,18 @@ function M.find_visible_path(path, opts)
   return find_visible(function(buf)
     local name = vim.api.nvim_buf_get_name(buf)
     return name ~= "" and canonical(name) == target
-  end, opts)
+  end)
 end
 
 -- Jump to an existing window showing this buffer; returns true on success.
 function M.goto_visible_buf(bufnr, opts)
-  local tab, win = M.find_visible_buf(bufnr, opts)
+  local tab, win = M.find_visible_buf(bufnr)
   return goto_visible(tab, win, bufnr, opts)
 end
 
 -- Jump to an existing window showing this path; returns true on success.
 function M.goto_visible_path(path, opts)
-  local tab, win, bufnr = M.find_visible_path(path, opts)
+  local tab, win, bufnr = M.find_visible_path(path)
   return goto_visible(tab, win, bufnr, opts)
 end
 
