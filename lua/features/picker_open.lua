@@ -18,6 +18,9 @@ M.excludes = {
   ".git/**",
   "shelved.patch",
   "**/shelved.patch",
+  -- The local issue tracker and the Claude Code folder, at any depth.
+  ".scratch",
+  ".claude",
 }
 
 -- Remove LazyVim's default LazyGit key from picker specs; custom Git maps own it.

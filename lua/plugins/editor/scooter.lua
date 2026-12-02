@@ -73,11 +73,12 @@ return {
         close       = { n = "<localleader>C" },
       },
       prefills = { flags = "--fixed-strings" },
-      -- Search hidden files/folders (.github, dotfiles, ...) too; .git itself
-      -- stays excluded. Gitignore rules still apply.
+      -- Search hidden files/folders (.github, dotfiles, ...) too; .git,
+      -- .scratch (the local issue tracker) and .claude stay excluded, in repos
+      -- that track them too. Gitignore rules still apply.
       engines = {
         ripgrep = {
-          extraArgs = "--hidden -g !.git",
+          extraArgs = "--hidden -g !.git -g !.scratch -g !.claude",
         },
       },
     },

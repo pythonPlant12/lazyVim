@@ -1,20 +1,7 @@
 -- Keep Snacks grep filter state and toggle actions reusable across UI mappings.
 local M = {}
 
--- Always ignore heavy/generated folders even when callers add extra filters.
-local PERSISTENT_EXCLUDES = {
-  "node_modules/**",
-  "venv/**",
-  ".venv/**",
-  ".idea",
-  ".idea/**",
-  "**/.idea/**",
-  ".vscode/**",
-  ".zed/**",
-  ".git/**",
-  "shelved.patch",
-  "**/shelved.patch",
-}
+local PERSISTENT_EXCLUDES = require("features.picker_open").excludes
 
 -- Toggle actions mutate the active picker args and immediately rerun grep.
 local toggle_actions = {
