@@ -2,6 +2,7 @@
 -- lazygit edit feature, plus the helpers that build its items.
 local M = {}
 local diff_bar = require("features.diff_bar")
+local abbrev = require("features.revision_label").abbrev
 
 -- Return the git toplevel, falling back to cwd when not in a repo.
 local function git_root_or_cwd()
@@ -92,7 +93,7 @@ M.bottom_layout = {
 -- commit (renames followed).
 function M.list_commits(ref, limit, cwd, path)
   local function log(max, ...)
-    return vim.iter({ "log", ref, ("--max-count=%d"):format(max), ... }):flatten():totable()
+    return vim.iter({ "log", ref, abbrev, ("--max-count=%d"):format(max), ... }):flatten():totable()
   end
   local args = log(limit or 150, "--pretty=format:%h\t%ae\t%ad\t%p\t%s", "--date=format:%Y-%m-%d %H:%M")
   -- With a path only commits that touched that file are listed, under any name
@@ -110,7 +111,7 @@ function M.list_commits(ref, limit, cwd, path)
     vim.list_extend(args, { "-m", "--name-status", "--" })
     vim.list_extend(args, vim.list.unique(names))
     stash = {}
-    for _, sha in ipairs(M.git_lines({ "stash", "list", "--format=%h" }, cwd) or {}) do
+    for _, sha in ipairs(M.git_lines({ "stash", "list", abbrev, "--format=%h" }, cwd) or {}) do
       stash[sha] = true
     end
   end

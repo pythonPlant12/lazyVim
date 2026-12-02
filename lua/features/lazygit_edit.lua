@@ -194,14 +194,13 @@ local function close_file_buffers(question, choices, on_accept)
   return true
 end
 
--- What dir has checked out: { branch (nil on a detached HEAD), hash (8
--- characters, as LazyGit shows it) }.
+-- What dir has checked out: { branch (nil on a detached HEAD), hash }.
 local function git_head(dir)
   local function git(...)
     local out = vim.fn.systemlist({ "git", "-C", dir, ... })
     return vim.v.shell_error == 0 and out[1] or nil
   end
-  local hash = git("rev-parse", "--short=8", "HEAD")
+  local hash = git("rev-parse", "--short=" .. require("features.revision_label").hash_len, "HEAD")
   return hash and { branch = git("symbolic-ref", "-q", "--short", "HEAD"), hash = hash }
 end
 
@@ -327,7 +326,7 @@ function M.show_commit(hash, cwd)
     if shows("─Reflog Entry") then vim.api.nvim_chan_send(vim.bo[buf].channel, "[") end
   end }
   if vim.system({ "git", "merge-base", "--is-ancestor", hash, "HEAD" }, { cwd = cwd }):wait().code == 0 then
-    keys[#keys + 1] = "/" .. hash:sub(1, 7) .. "\r" -- LazyGit shows 8 hash characters
+    keys[#keys + 1] = "/" .. require("features.revision_label").short(hash) .. "\r"
   else
     vim.notify(hash .. " is not on the current branch", vim.log.levels.INFO, { title = "Lazygit" })
   end

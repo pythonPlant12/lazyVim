@@ -3,12 +3,13 @@
 -- commit reads `@HEAD`; the newest commit of another branch `@hash (latest)`. A window keeps
 -- its bar in w:diff_bar; autocmds/winbar.lua draws it in place of the split bar.
 local M = {}
+local short = require("features.revision_label").short
 
 -- Current branch and full HEAD hash; a detached HEAD names its short hash.
 local function head(cwd)
   local out = require("features.live_diff").git_lines({ "rev-parse", "HEAD", "--abbrev-ref", "HEAD" }, cwd) or {}
   local sha = out[1] or ""
-  return out[2] ~= "HEAD" and out[2] or sha:sub(1, 7), sha
+  return out[2] ~= "HEAD" and out[2] or short(sha), sha
 end
 
 -- from: the file's name in the other pane when it differs (a rename), shown
@@ -52,7 +53,7 @@ function M.show(rev_win, work_win, cwd, rev, work)
     if side.ref and vim.startswith(sha, side.ref) then
       r = "@HEAD"
     elseif side.ref then
-      r = "@" .. side.ref:gsub("^(%x%x%x%x%x%x%x)%x*", "%1") .. (vim.startswith(tip(branch), side.ref) and " (latest)" or "")
+      r = "@" .. short(side.ref, true) .. (vim.startswith(tip(branch), side.ref) and " (latest)" or "")
     end
     return bar(full(side), branch, r, from and full(from) ~= full(side) and full(from) or nil)
   end

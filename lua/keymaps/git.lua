@@ -87,7 +87,7 @@ local function list_branches(cwd)
     return nil, err
   end
   local active = current_branch(cwd)
-  local detached = active == "HEAD" and (live_diff.git_lines({ "rev-parse", "--short", "HEAD" }, cwd) or {})[1]
+  local detached = active == "HEAD" and (live_diff.git_lines({ "rev-parse", "--short=" .. revision_label.hash_len, "HEAD" }, cwd) or {})[1]
   local groups = { { { ref = active, label = ("Current (%s)"):format(detached and "HEAD " .. detached or active) } }, {}, {}, {} }
   local default
   local refs = {}
@@ -184,7 +184,7 @@ end
 -- number there (lnum).
 local function list_line_commits(path, lnum, cwd, ref)
   local rel = (vim.fs.relpath and vim.fs.relpath(cwd, path)) or path
-  local cmd = { "git", "log", "--no-color", "--format=%x01%h%x09%ae%x09%ad%x09%s", "--date=format:%Y-%m-%d %H:%M" }
+  local cmd = { "git", "log", "--no-color", revision_label.abbrev, "--format=%x01%h%x09%ae%x09%ad%x09%s", "--date=format:%Y-%m-%d %H:%M" }
   if ref then
     cmd[#cmd + 1] = ref
   end
