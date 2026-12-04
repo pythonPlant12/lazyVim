@@ -215,9 +215,15 @@ function M.show_revision(ref, rel, cwd, on_done)
 end
 
 -- Show changed chars inside a changed line in red on the old side and green
--- on the new side. A nil side clears the mapping.
+-- on the new side. Lines only on the old side, changed lines, and the filler
+-- for lines of the other side take the side groups too (themes/engine/plugin_groups.lua);
+-- most themes link them to the plain diff groups. A nil side clears the mapping.
 function M.color_diff_side(win, side)
-  vim.wo[win].winhighlight = side and ("DiffText:DiffText%s,DiffTextAdd:DiffText%s"):format(side, side) or ""
+  vim.wo[win].winhighlight = side and table.concat({
+    ("DiffText:DiffText%s,DiffTextAdd:DiffText%s"):format(side, side),
+    ("DiffChange:DiffChange%s,DiffDelete:DiffFiller"):format(side),
+    side == "Old" and "DiffAdd:DiffAddOld" or nil,
+  }, ",") or ""
 end
 
 -- Put the cursor of the current diff window on its first hunk; other_buf is

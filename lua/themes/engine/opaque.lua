@@ -7,6 +7,7 @@ function M.is_default_theme()
   local cs = vim.g.colors_name or ""
   return cs == "default-dark"
     or cs == "default-light"
+    or cs == "zed-dark"
     or cs == "islands-rose-pine-light"
     or (cs == "rose-pine" and vim.o.background == "light")
     or cs == "rose-pine-dawn"

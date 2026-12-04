@@ -45,6 +45,10 @@ local function apply(buf)
   pending[buf] = nil
   if not vim.api.nvim_buf_is_valid(buf) then return end
   vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+  -- A theme that colors from Treesitter (`treesitter_only`, as Zed) keeps
+  -- imported names in the variable color.
+  local theme = vim.g.theme_custom_hl
+  if type(theme) == "table" and theme.name == vim.g.colors_name and theme.treesitter_only then return end
   local map = kinds[buf]
   if not map then return end
   for _, item in ipairs(import_names(buf)) do

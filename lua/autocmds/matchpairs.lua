@@ -47,7 +47,9 @@ local function apply_highlights()
 
   -- ~0.4 keeps the tint soft yet clearly opaque against the background.
   local alpha = 0.4
-  vim.api.nvim_set_hl(0, "MatchParen", { fg = bracket, bg = blend(bracket, bg, alpha), bold = true })
+  -- A theme may publish the whole MatchParen highlight (`match_paren_hl`).
+  local match_paren_hl = type(theme) == "table" and theme.name == vim.g.colors_name and theme.match_paren_hl
+  vim.api.nvim_set_hl(0, "MatchParen", match_paren_hl or { fg = bracket, bg = blend(bracket, bg, alpha), bold = true })
   vim.api.nvim_set_hl(0, "MatchQuote", { fg = quote, bg = blend(quote, bg, alpha), bold = true })
 end
 

@@ -38,17 +38,18 @@ return {
       -- Map palette colors onto every bufferline tab highlight group.
       local function tab_highlights()
         local c = palette()
+        local bold = c.bold ~= false -- a theme may draw the active tab regular (tabline.bold = false)
         return {
           fill                    = { bg = c.bg },
           background              = { fg = c.muted, bg = c.bg },
           tab                     = { fg = c.muted, bg = c.bg },
-          tab_selected            = { fg = c.active_fg, bg = c.active_bg, bold = true },
+          tab_selected            = { fg = c.active_fg, bg = c.active_bg, bold = bold },
           tab_separator           = { fg = c.border, bg = c.bg },
           tab_separator_selected  = { fg = c.active_bg, bg = c.bg },
           tab_close               = { fg = c.muted, bg = c.bg },
-          buffer_selected         = { fg = c.active_fg, bg = c.active_bg, bold = true, italic = false },
+          buffer_selected         = { fg = c.active_fg, bg = c.active_bg, bold = bold, italic = false },
           buffer_visible          = { fg = c.fg, bg = c.bg, italic = false },
-          numbers_selected        = { fg = c.active_fg, bg = c.active_bg, bold = true },
+          numbers_selected        = { fg = c.active_fg, bg = c.active_bg, bold = bold },
           numbers_visible         = { fg = c.fg, bg = c.bg },
           close_button            = { fg = c.muted, bg = c.bg },
           close_button_visible    = { fg = c.muted, bg = c.bg },
@@ -58,7 +59,7 @@ return {
           separator               = { fg = c.border, bg = c.bg },
           separator_selected      = { fg = c.active_bg, bg = c.bg },
           separator_visible       = { fg = c.border, bg = c.bg },
-          duplicate_selected      = { fg = c.active_fg, bg = c.active_bg, bold = true, italic = false },
+          duplicate_selected      = { fg = c.active_fg, bg = c.active_bg, bold = bold, italic = false },
           duplicate               = { fg = c.muted, bg = c.bg, italic = false },
           duplicate_visible       = { fg = c.muted, bg = c.bg, italic = false },
           modified_selected       = { fg = c.active_fg, bg = c.active_bg, italic = false },

@@ -118,8 +118,12 @@ function M.apply_custom_hl()
   hl(0, "WhichKeyBorder",            { fg = c.border, bg = border_bg })
   hl(0, "Visual",                    { bg = c.select_bg })
   hl(0, "VisualNOS",                 { bg = c.select_bg })
-  -- Every list, menu, and picker cursor row uses the buffer cursorline color.
-  local list_bg = c.cursorline_bg or c.select_bg
+  -- Every list, menu, and picker cursor row uses the buffer cursorline color,
+  -- unless the theme gives lists (`list_bg`) or neo-tree (`sidebar_cursor_bg`) their own.
+  local cursorline_bg = c.cursorline_bg or c.select_bg
+  local list_bg = c.list_bg or cursorline_bg
+  local tree_cursor_bg = c.sidebar_cursor_bg or list_bg
+  local tree_bold = c.neotree_bold ~= false
   hl(0, "PmenuSel",                  { bg = list_bg })
   hl(0, "BlinkCmpMenuSelection",     { bg = list_bg })
   hl(0, "NoicePopupmenuSelected",    { bg = list_bg })
@@ -138,8 +142,16 @@ function M.apply_custom_hl()
   hl(0, "DiffChange", { bg = c.diff_change })
   hl(0, "DiffText",   { bg = c.diff_text })
   -- Changed chars per diff side (mapped in keymaps/git.lua): red old, green new.
-  hl(0, "DiffTextOld", { bg = c.diff_del })
-  hl(0, "DiffTextNew", { bg = c.diff_add })
+  hl(0, "DiffTextOld", { bg = c.diff_text_old or c.diff_del })
+  hl(0, "DiffTextNew", { bg = c.diff_text_new or c.diff_add })
+  -- Per-side line groups (features/live_diff.lua): the plain diff groups,
+  -- unless the theme sets its own (lines only on the old side, changed lines
+  -- per side, the filler for lines of the other side).
+  local function bg_or_link(color, group) return color and { bg = color } or { link = group } end
+  hl(0, "DiffAddOld",    bg_or_link(c.diff_add_old, "DiffAdd"))
+  hl(0, "DiffChangeOld", bg_or_link(c.diff_change_old, "DiffChange"))
+  hl(0, "DiffChangeNew", bg_or_link(c.diff_change_new, "DiffChange"))
+  hl(0, "DiffFiller",    bg_or_link(c.diff_filler, "DiffDelete"))
   -- Changed chars in a changed line of the inline line diff (mapped in
   -- keymaps/git.lua): the deleted and added line colors, a bit lighter.
   local text_fg = palette.color_from_hl("Normal", "fg", "#BCBEC4")
@@ -170,29 +182,29 @@ function M.apply_custom_hl()
   hl(0, "GitSignsDeleteLnInline", { bg = c.gdel_ln })
   hl(0, "GitSignsChangeLnInline", { bg = c.gchg_ln })
 
-  hl(0, "NeoTreeGitAdded",     { fg = c.neotree_added, bold = true })
-  hl(0, "NeoTreeGitUntracked", { fg = c.neotree_added, bold = true })
-  hl(0, "NeoTreeGitStaged",    { fg = c.neotree_added, bold = true })
-  hl(0, "NeoTreeGitModified",  { fg = c.neotree_mod,   bold = true })
-  hl(0, "NeoTreeGitRenamed",   { fg = c.neotree_mod,   bold = true })
-  hl(0, "NeoTreeGitUnstaged",  { fg = c.neotree_mod,   bold = true })
-  hl(0, "NeoTreeGitDeleted",   { fg = c.neotree_red,   bold = true })
-  hl(0, "NeoTreeGitConflict",  { fg = c.neotree_red,   bold = true })
-  hl(0, "NeoTreeCursorLine",   { bg = list_bg, bold = true })
+  hl(0, "NeoTreeGitAdded",     { fg = c.neotree_added, bold = tree_bold })
+  hl(0, "NeoTreeGitUntracked", { fg = c.neotree_added, bold = tree_bold })
+  hl(0, "NeoTreeGitStaged",    { fg = c.neotree_added, bold = tree_bold })
+  hl(0, "NeoTreeGitModified",  { fg = c.neotree_mod,   bold = tree_bold })
+  hl(0, "NeoTreeGitRenamed",   { fg = c.neotree_mod,   bold = tree_bold })
+  hl(0, "NeoTreeGitUnstaged",  { fg = c.neotree_mod,   bold = tree_bold })
+  hl(0, "NeoTreeGitDeleted",   { fg = c.neotree_red,   bold = tree_bold })
+  hl(0, "NeoTreeGitConflict",  { fg = c.neotree_red,   bold = tree_bold })
+  hl(0, "NeoTreeCursorLine",   { bg = tree_cursor_bg, bold = tree_bold })
 
-  hl(0, "NeoTreeGitAddedCursorLine",     { bg = list_bg, bold = true })
-  hl(0, "NeoTreeGitUntrackedCursorLine", { bg = list_bg, bold = true })
-  hl(0, "NeoTreeGitStagedCursorLine",    { bg = list_bg, bold = true })
-  hl(0, "NeoTreeGitModifiedCursorLine",  { bg = list_bg, bold = true })
-  hl(0, "NeoTreeGitRenamedCursorLine",   { bg = list_bg, bold = true })
-  hl(0, "NeoTreeGitUnstagedCursorLine",  { bg = list_bg, bold = true })
-  hl(0, "NeoTreeGitDeletedCursorLine",   { bg = list_bg, bold = true })
-  hl(0, "NeoTreeGitConflictCursorLine",  { bg = list_bg, bold = true })
-  hl(0, "NeoTreeActiveIndentMarker",     { fg = c.neotree_active_indent, bold = true })
+  hl(0, "NeoTreeGitAddedCursorLine",     { bg = tree_cursor_bg, bold = tree_bold })
+  hl(0, "NeoTreeGitUntrackedCursorLine", { bg = tree_cursor_bg, bold = tree_bold })
+  hl(0, "NeoTreeGitStagedCursorLine",    { bg = tree_cursor_bg, bold = tree_bold })
+  hl(0, "NeoTreeGitModifiedCursorLine",  { bg = tree_cursor_bg, bold = tree_bold })
+  hl(0, "NeoTreeGitRenamedCursorLine",   { bg = tree_cursor_bg, bold = tree_bold })
+  hl(0, "NeoTreeGitUnstagedCursorLine",  { bg = tree_cursor_bg, bold = tree_bold })
+  hl(0, "NeoTreeGitDeletedCursorLine",   { bg = tree_cursor_bg, bold = tree_bold })
+  hl(0, "NeoTreeGitConflictCursorLine",  { bg = tree_cursor_bg, bold = tree_bold })
+  hl(0, "NeoTreeActiveIndentMarker",     { fg = c.neotree_active_indent, bold = tree_bold })
 
   if c.neotree_fg then
     hl(0, "NeoTreeFileName",       { fg = c.neotree_fg })
-    hl(0, "NeoTreeDirectoryName",  { fg = c.neotree_fg, bold = true })
+    hl(0, "NeoTreeDirectoryName",  { fg = c.neotree_fg, bold = tree_bold })
   end
 
   local picker_colors = {
@@ -225,15 +237,22 @@ function M.apply_custom_hl()
     hl(0, "SnacksPickerGitStatusUntracked", { fg = picker_colors.cyan })
   end, 20)
 
-  hl(0, "RainbowDelimiterBlueMuted",   { fg = normal_fg })
-  hl(0, "RainbowDelimiterGoldMuted",   { fg = normal_fg })
-  hl(0, "RainbowDelimiterCyanMuted",   { fg = normal_fg })
-  hl(0, "RainbowDelimiterPurpleMuted", { fg = normal_fg })
-  hl(0, "RainbowDelimiterGreenMuted",  { fg = normal_fg })
-  hl(0, "RainbowDelimiterAmberMuted",  { fg = normal_fg })
+  -- Brackets by depth: the text color, unless the theme lists its own (`rainbow`).
+  local rainbow = c.rainbow or {}
+  for i, name in ipairs({ "Blue", "Gold", "Cyan", "Purple", "Green", "Amber" }) do
+    hl(0, "RainbowDelimiter" .. name .. "Muted", { fg = rainbow[i] or normal_fg })
+  end
 
   hl(0, "SnacksIndent",      { fg = c.indent_fg })
   hl(0, "SnacksIndentScope", { fg = c.indent_scope_fg, bold = false })
+  -- Indent guides by depth (plugins/ui/snacks.lua): one color for every depth,
+  -- unless the theme lists its own (`indent_levels`, `indent_scope_levels`).
+  for i = 1, 6 do
+    local level = c.indent_levels and c.indent_levels[i]
+    local scope = c.indent_scope_levels and c.indent_scope_levels[i]
+    hl(0, "SnacksIndent" .. i,      level and { fg = level } or { link = "SnacksIndent" })
+    hl(0, "SnacksIndentScope" .. i, scope and { fg = scope } or { link = "SnacksIndentScope" })
+  end
 
   local treesitter_context_bg = c.treesitter_context_bg or c.context_bg
   hl(0, "TreesitterContext",           { bg = treesitter_context_bg })
@@ -247,8 +266,8 @@ function M.apply_custom_hl()
   hl(0, "UfoFoldedBg",       { bg = c.fold_bg })
   hl(0, "UfoFoldedEllipsis", { fg = c.fold_fg, bg = c.fold_bg })
 
-  hl(0, "CursorLine",   { bg = list_bg })
-  hl(0, "CursorLineNr", { fg = normal_fg, bg = list_bg, bold = true })
+  hl(0, "CursorLine",   { bg = cursorline_bg })
+  hl(0, "CursorLineNr", vim.tbl_extend("force", { fg = normal_fg, bold = true }, c.cursorline_nr or {}, { bg = cursorline_bg }))
   if transparency.is_transparent_theme() then
     transparency.apply_transparent_hl()
   end

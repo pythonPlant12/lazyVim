@@ -4,7 +4,9 @@
 return {
   {
     "HiPhish/rainbow-delimiters.nvim",
-    event = "VeryLazy",
+    -- Not lazy-loaded: on VeryLazy it missed the FileType of the file opened at
+    -- startup, so that buffer had no bracket colors.
+    lazy = false,
     init = function()
       -- Muted delimiter colors help nesting without overpowering the theme.
       vim.g.rainbow_delimiters = {
@@ -14,9 +16,12 @@ return {
         },
         query = {
           [""] = "rainbow-delimiters",
+          -- Vue tags keep their tag colors (queries/vue/rainbow-script.scm); the
+          -- TypeScript inside gets bracket colors.
+          vue = "rainbow-script",
         },
-        -- HTML/Vue templates already have dense syntax colors, so skip rainbow there.
-        blacklist = { "html", "vue" },
+        -- HTML templates already have dense syntax colors, so skip rainbow there.
+        blacklist = { "html" },
         highlight = {
           "RainbowDelimiterBlueMuted",
           "RainbowDelimiterGoldMuted",

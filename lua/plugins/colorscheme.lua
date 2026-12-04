@@ -21,6 +21,7 @@ local valid_schemes = {
   ["rose-pine-dawn"] = true,
   ["rose-pine-moon"] = true,
   ["rose-pine-dark-dimmed"] = true,
+  ["zed-dark"] = true,
 }
 
 if f then

@@ -349,6 +349,7 @@ keymaps.set("n", "<leader>ut", function()
     { label = "Meteorite Gray",            action = function() apply_scheme("cursor-dark-midnight", "dark") end },
     { label = "Meteorite Gray Dimmed",     action = function() apply_scheme("cursor-dark-midnight-dimmed", "dark") end },
     { label = "Meteorite Light",           action = function() apply_scheme("cursor-light", "light") end },
+    { label = "Zed Dark",                  action = function() apply_scheme("zed-dark", "dark") end },
     { label = "Default Light Theme",       action = function() apply_scheme("default-light", "light") end },
     { label = "Default White Theme",       action = function() apply_theme_mode("light") end },
     { label = "Islands Dark Theme",        action = function() apply_islands_theme("dark") end },

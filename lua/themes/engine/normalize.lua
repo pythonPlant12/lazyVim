@@ -51,14 +51,20 @@ function M.apply_plain_keyword_hl()
   end
   local keyword_fg = string.format("#%06x", keyword.fg)
   local hl = vim.api.nvim_set_hl
+  -- A theme that colors from Treesitter (`treesitter_only`) keeps the ternary
+  -- `?` `:` in its own color.
+  local theme = vim.g.theme_custom_hl
+  local own_ternary = type(theme) == "table" and theme.name == vim.g.colors_name and theme.treesitter_only
 
   for _, group in ipairs({ "Statement", "Keyword", "Conditional", "Repeat", "Label", "Exception" }) do
     hl(0, group, { fg = keyword_fg })
   end
   for _, group in ipairs(plain_keyword_groups) do
-    hl(0, group, { fg = keyword_fg })
-    for _, lang in ipairs(plain_keyword_langs) do
-      hl(0, group .. "." .. lang, { fg = keyword_fg })
+    if not (own_ternary and group == "@keyword.conditional.ternary") then
+      hl(0, group, { fg = keyword_fg })
+      for _, lang in ipairs(plain_keyword_langs) do
+        hl(0, group .. "." .. lang, { fg = keyword_fg })
+      end
     end
   end
 end
@@ -73,6 +79,9 @@ end
 
 -- Normalize semantic token colors so LSP overlays do not fight Treesitter colors.
 function M.apply_semantic_token_hl()
+  -- A theme that colors from Treesitter (`treesitter_only`) owns its @lsp groups.
+  local theme = vim.g.theme_custom_hl
+  if type(theme) == "table" and theme.name == vim.g.colors_name and theme.treesitter_only then return end
   local function fg(name)
     local group = vim.api.nvim_get_hl(0, { name = name, link = false })
     return group and group.fg and string.format("#%06x", group.fg) or nil
@@ -147,9 +156,12 @@ function M.apply_cursor_hl()
   local normal = vim.api.nvim_get_hl(0, { name = "Normal", link = false })
   local bg = normal and normal.bg and string.format("#%06x", normal.bg) or (is_light and "#FFFFFF" or "#151619")
   local cursor_text = is_light and "#FFFFFF" or bg
-  local cursor = is_light and "#2A3038" or "#E8F0FA"
-  local insert = is_light and "#2D6DB8" or "#56A8F5"
-  local replace = is_light and "#A8631A" or "#CF8E6D"
+  -- A theme may publish its own cursor colors (`cursor = { normal, insert, replace }`).
+  local theme = vim.g.theme_custom_hl
+  local own = type(theme) == "table" and theme.name == vim.g.colors_name and theme.cursor or {}
+  local cursor = own.normal or (is_light and "#2A3038" or "#E8F0FA")
+  local insert = own.insert or (is_light and "#2D6DB8" or "#56A8F5")
+  local replace = own.replace or (is_light and "#A8631A" or "#CF8E6D")
   local hl = vim.api.nvim_set_hl
 
   hl(0, "Cursor",        { fg = cursor_text, bg = cursor })
