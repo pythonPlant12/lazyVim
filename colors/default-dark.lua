@@ -3,13 +3,13 @@ vim.g._islands_opaque_default = true
 dofile(source)
 vim.g._islands_opaque_default = nil
 
--- Softer than islands-dark: the background a step lighter, a gray selection,
--- the active line in the same gray, and every color a little less strong (a
--- milder Meteorite Gray Dimmed: 80% of the saturation, bright colors pulled a
--- tenth toward mid).
+-- Softer than islands-dark: the background a step lighter, a gray selection
+-- and every color a little less strong (a milder Meteorite Gray Dimmed: 80% of
+-- the saturation, bright colors pulled a tenth toward mid).
 local bg_from, bg_to = "#151619", "#1B1C20"
 local selection = "#363940"
-local cursorline = selection
+-- The active line of Zed's Islands Dark (#1F2024), a little lighter.
+local cursorline = "#222429"
 -- Islands blue selection -> gray. Its active line color, on the active tab
 -- too, stays a darker gray there.
 local recolor_bg = { ["#253A63"] = selection, ["#1F2024"] = "#222428" }
@@ -63,6 +63,8 @@ if type(vim.g.theme_custom_hl) == "table" then
   soften_table(t)
   t.select_bg = selection
   t.cursorline_bg = cursorline
+  -- List cursor rows stay on the selection gray; the active line is too faint there.
+  t.list_bg = selection
   -- A block cursor, a darker gray (the comment color) in Insert mode.
   t.cursor = { normal = "#EAF0F8", insert = "#7B7E84", replace = "#C59177", text = bg_to }
   vim.g.theme_custom_hl = t
