@@ -168,32 +168,13 @@ function M.open_in_vsplit(picker, item)
   M.apply_item_pos(item)
 end
 
--- Confirm an LSP location (references/definitions): tab-aware open plus a
--- jumplist mark so <C-h>/<C-l> can return to where the jump started.
+-- Confirm an LSP location (references/definitions): tab-aware open, recorded
+-- in the back/forward history.
 function M.confirm_lsp_location(picker, item)
   if not item then
     return
   end
 
-  -- Drop a jumplist mark unless we're sitting in a throwaway empty buffer.
-  local function remember_jump_origin()
-    local win = vim.api.nvim_get_current_win()
-    local buf = vim.api.nvim_get_current_buf()
-    local is_empty = vim.bo[buf].buftype == ""
-      and vim.bo[buf].filetype == ""
-      and vim.api.nvim_buf_line_count(buf) == 1
-      and vim.api.nvim_buf_get_lines(buf, 0, -1, false)[1] == ""
-      and vim.api.nvim_buf_get_name(buf) == ""
-    if is_empty then
-      return
-    end
-
-    vim.api.nvim_win_call(win, function()
-      vim.cmd("normal! m'")
-    end)
-  end
-
-  remember_jump_origin()
   picker:close()
   require("snacks.picker.util").resolve_loc(item)
 
@@ -202,14 +183,13 @@ function M.confirm_lsp_location(picker, item)
     return
   end
 
-  tab_jump.record(function()
-    local ok, err = tab_jump.edit_or_goto_path(path)
-    if not ok then
-      vim.notify("Failed to open file: " .. (err or "unknown error"), vim.log.levels.ERROR)
-      return
-    end
-    M.apply_item_pos(item)
-  end)
+  tab_jump.mark()
+  local ok, err = tab_jump.edit_or_goto_path(path)
+  if not ok then
+    vim.notify("Failed to open file: " .. (err or "unknown error"), vim.log.levels.ERROR)
+    return
+  end
+  M.apply_item_pos(item)
 end
 
 -- Default confirm for file pickers: tab-aware open on Enter.
@@ -218,6 +198,7 @@ function M.confirm_tab_aware(picker, item)
   picker:close()
 
   local path = Snacks.picker.util.path(item)
+  tab_jump.mark()
 
   if path then
     local ok, err = tab_jump.edit_or_goto_path(path)
@@ -253,6 +234,7 @@ function M.fzf_file_switch_or_edit(selected, opts)
     return actions.file_edit(selected, opts)
   end
 
+  tab_jump.mark()
   local ok, err = tab_jump.edit_or_goto_path(target)
   if not ok then
     vim.notify("Failed to open file: " .. (err or "unknown error"), vim.log.levels.ERROR)

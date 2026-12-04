@@ -31,21 +31,10 @@ keymaps.set("n", "-", "C-x")
 -- Select all
 keymaps.set("n", "<C-a>", "gg<S-v>G")
 
--- Jumplist navigation jumps to already-visible buffers in other tabs when possible.
--- <C-o> goes back, <C-i> goes forward; both prefer returning to the tab where the
--- previous location already lives (tracked by tab_jump's cross-tab history).
-local function smart_jump(motion)
-  if motion == "<C-o>" then
-    tab_jump.back()
-  else
-    tab_jump.forward()
-  end
-end
-
-keymaps.set("n", "<leader>i", function() smart_jump("<C-o>") end, opts)
-keymaps.set("n", "<leader>o", function() smart_jump("<C-i>") end, opts)
-
-keymaps.set("n", "<C-o>", function() smart_jump("<C-o>") end, opts)
+-- Back/forward through one history for all windows and tabs (utils/tab_jump).
+keymaps.set("n", "<leader>i", tab_jump.back, opts)
+keymaps.set("n", "<leader>o", tab_jump.forward, opts)
+keymaps.set("n", "<C-o>", tab_jump.back, opts)
 
 -- Fold actions run on the whole file in normal mode and on the selected lines in visual mode.
 local function open_folds(first, last)
@@ -520,12 +509,13 @@ local function move_buf_to_win(dir)
   vim.api.nvim_set_current_win(target_win)
 end
 
-keymaps.set("n", "<C-h>", function() smart_jump("<C-o>") end, { desc = "Jump back" })
-keymaps.set("n", "<C-l>", function() smart_jump("<C-i>") end, { desc = "Jump forward" })
+keymaps.set("n", "<C-h>", tab_jump.back, { desc = "Jump back" })
+keymaps.set("n", "<C-l>", tab_jump.forward, { desc = "Jump forward" })
 
 -- Smart buffer goto: if the buffer is already visible in another tab, jump there
 local function smart_buf_goto(bufnr)
   if not bufnr or bufnr <= 0 then return end
+  tab_jump.mark()
   if tab_jump.goto_visible_buf(bufnr) then return end
   vim.api.nvim_set_current_buf(bufnr)
 end
