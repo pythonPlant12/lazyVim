@@ -8,53 +8,8 @@ local group = vim.api.nvim_create_augroup("MatchPairsHighlight", { clear = true 
 -- Let the built-in matchparen also pair angle brackets.
 vim.opt.matchpairs:append("<:>")
 
--- Distinct highlights derived from the active theme so they always match it.
--- The foreground uses the theme's own accent color; the background is that
--- accent blended toward the editor background, giving a soft/opaque tint rather
--- than a harsh solid block. Re-applied on ColorScheme to survive theme switches.
-local function hl_color(name, key)
-  local ok, hl = pcall(vim.api.nvim_get_hl, 0, { name = name, link = false })
-  if not ok then
-    return nil
-  end
-  return hl[key]
-end
-
--- Blend two 24-bit RGB colors; `alpha` is the weight of `fg` (0..1).
-local function blend(fg, bg, alpha)
-  local function chan(color, shift)
-    return math.floor(color / shift) % 256
-  end
-  local r = chan(fg, 65536) * alpha + chan(bg, 65536) * (1 - alpha)
-  local g = chan(fg, 256) * alpha + chan(bg, 256) * (1 - alpha)
-  local b = chan(fg, 1) * alpha + chan(bg, 1) * (1 - alpha)
-  return math.floor(r + 0.5) * 65536 + math.floor(g + 0.5) * 256 + math.floor(b + 0.5)
-end
-
-local function apply_highlights()
-  -- Editor background (fall back sensibly for transparent themes).
-  local bg = hl_color("Normal", "bg")
-  if not bg then
-    bg = vim.o.background == "light" and 0xffffff or 0x1a1b26
-  end
-
-  -- Theme accents: brackets follow the theme's match_paren, else punctuation/special; quotes follow strings.
-  local theme = vim.g.theme_custom_hl
-  local match_paren = type(theme) == "table" and theme.name == vim.g.colors_name and theme.match_paren
-  local bracket = match_paren and tonumber(match_paren:sub(2), 16)
-    or hl_color("Special", "fg") or hl_color("Delimiter", "fg") or 0xe0af68
-  local quote = hl_color("String", "fg") or 0x9ece6a
-
-  -- ~0.4 keeps the tint soft yet clearly opaque against the background.
-  local alpha = 0.4
-  -- A theme may publish the whole MatchParen highlight (`match_paren_hl`).
-  local match_paren_hl = type(theme) == "table" and theme.name == vim.g.colors_name and theme.match_paren_hl
-  vim.api.nvim_set_hl(0, "MatchParen", match_paren_hl or { fg = bracket, bg = blend(bracket, bg, alpha), bold = true })
-  vim.api.nvim_set_hl(0, "MatchQuote", { fg = quote, bg = blend(quote, bg, alpha), bold = true })
-end
-
-vim.api.nvim_create_autocmd("ColorScheme", { group = group, callback = apply_highlights })
-apply_highlights()
+-- MatchParen and MatchQuote take the theme's `match_*` colors
+-- (themes/color_groups.lua).
 
 -- Quote matching -----------------------------------------------------------
 local ns = vim.api.nvim_create_namespace("MatchQuoteHighlight")

@@ -1,6 +1,84 @@
 -- Lualine statusline: mode chip, git branch chip, diagnostics pill, LSP/tool chips,
--- and path breadcrumbs. All colors come from the active theme via themes/statusline_palette.
-local P = require("themes.statusline_palette")
+-- and path breadcrumbs. All colors come from the theme in use, by logical group
+-- (themes/color_groups.lua, "Status line").
+local palette = require("themes.engine.palette")
+local color_groups = require("themes.color_groups")
+
+-- Server name -> its `server_*` color group.
+local server_group = {}
+for key, names in pairs(color_groups.servers) do
+  for _, name in ipairs(names) do server_group[name] = key end
+end
+
+-- Ghostty renders colored cell backgrounds translucent (background-opacity-cells)
+-- but glyphs stay opaque. Pill cap glyphs must be pre-blended toward the terminal
+-- background by the opacity, or they look more saturated than the pill bodies.
+local ghostty_cache
+local function ghostty_info()
+  if ghostty_cache then return ghostty_cache end
+  ghostty_cache = { alpha = 1 }
+  local dir = vim.fn.expand("~/Library/Application Support/com.mitchellh.ghostty")
+  if vim.fn.isdirectory(dir) == 0 then dir = vim.fn.expand("~/.config/ghostty") end
+  local theme
+  local ok, lines = pcall(vim.fn.readfile, dir .. "/config")
+  if ok then
+    for _, l in ipairs(lines) do
+      local a = l:match("^%s*background%-opacity%s*=%s*([%d%.]+)")
+      if a then ghostty_cache.alpha = tonumber(a) or 1 end
+      theme = l:match("^%s*theme%s*=%s*(%S+)") or theme
+    end
+  end
+  if theme then
+    local ok2, tl = pcall(vim.fn.readfile, dir .. "/themes/" .. theme)
+    if ok2 then
+      for _, l in ipairs(tl) do
+        local bgc = l:match("^%s*background%s*=%s*(#%x%x%x%x%x%x)")
+        if bgc then ghostty_cache.backdrop = bgc break end
+      end
+    end
+  end
+  return ghostty_cache
+end
+
+-- What a translucent cell of `hex` visually looks like; use for cap glyph colors.
+local function blend_cap(hex)
+  if type(hex) ~= "string" or not hex:match("^#%x%x%x%x%x%x$") then return hex end
+  local g = ghostty_info()
+  if g.alpha >= 0.999 or not g.backdrop then return hex end
+  local function mix(i)
+    local c = tonumber(hex:sub(i, i + 1), 16)
+    local b = tonumber(g.backdrop:sub(i, i + 1), 16)
+    return math.floor(c * g.alpha + b * (1 - g.alpha) + 0.5)
+  end
+  return string.format("#%02X%02X%02X", mix(2), mix(4), mix(6))
+end
+
+-- Lualine mode theme from the theme's mode chip colors.
+local function lualine_theme()
+  local p = palette.get()
+  local function row(m)
+    return {
+      a = { fg = p["mode_" .. m .. "_fg"], bg = p["mode_" .. m .. "_bg"], gui = "bold" },
+      b = { fg = p.statusline_fg, bg = p.statusline_bg, gui = "bold" },
+      c = { fg = p.statusline_fg, bg = p.statusline_bg },
+    }
+  end
+  local inactive = { fg = p.statusline_muted, bg = p.statusline_bg }
+  return {
+    normal = row("normal"),
+    insert = row("insert"),
+    visual = row("visual"),
+    replace = row("replace"),
+    command = row("command"),
+    inactive = { a = inactive, b = inactive, c = inactive },
+  }
+end
+
+-- The three breadcrumb chip backgrounds, in turn.
+local function chip_bgs()
+  local p = palette.get()
+  return { p.status_chip_bg_1, p.status_chip_bg_2, p.status_chip_bg_3 }
+end
 
 return {
   {
@@ -8,7 +86,7 @@ return {
     event = "VeryLazy",
     opts = function(_, opts)
       opts.options = vim.tbl_extend("force", opts.options or {}, {
-        theme = P.lualine_theme(),
+        theme = lualine_theme(),
         section_separators = { left = "", right = "" },
         component_separators = { left = "", right = "" },
         -- Avoid CursorMoved refreshes; diagnostics/LSP/git events keep this fresh enough.
@@ -35,34 +113,34 @@ return {
       opts.sections = opts.sections or {}
 
       -- Colors for the mode chip; special editor states override the mode color.
-      -- All colors come from the theme palette (statusline.states / statusline.mode).
+      -- All colors come from the theme (`state_*` / `mode_*`).
       local function mode_chip_color()
-        local p = P.get()
+        local p = palette.get()
         local state = vim.fn.reg_recording() ~= "" and "recording"
           or vim.g.window_resize_mode and "resize"
           or require("keymaps.multicursor").active() and "multicursor"
         if state then
-          return { fg = p.states[state].fg, bg = p.states[state].bg, gui = "bold" }
+          return { fg = p["state_" .. state .. "_fg"], bg = p["state_" .. state .. "_bg"], gui = "bold" }
         end
 
         local mode = vim.fn.mode(1)
         local m = mode:sub(1, 1) == "i" and "insert"
           or (mode == "v" or mode == "V" or mode == "\22") and "visual"
           or "normal"
-        return { fg = p.mode[m].fg, bg = p.mode[m].bg, gui = "bold" }
+        return { fg = p["mode_" .. m .. "_fg"], bg = p["mode_" .. m .. "_bg"], gui = "bold" }
       end
 
       local function rounded() return vim.g.statusline_rounded ~= false end
 
       -- Rounded pill cap as its own component. Cap glyphs are foreground text, so
-      -- their color is pre-blended (P.blend_cap) to match the translucent pill body.
+      -- their color is pre-blended (blend_cap) to match the translucent pill body.
       local function chip_cap(glyph, bg_fn, cond)
         return {
           glyph,
           color = function()
             -- Square mode: the cap cell becomes chip padding (chip bg).
             if not rounded() then return { bg = bg_fn() } end
-            return { fg = P.blend_cap(bg_fn()), bg = P.get().surface }
+            return { fg = blend_cap(bg_fn()), bg = palette.get().statusline_bg }
           end,
           separator = "",
           padding = { left = 0, right = 0 },
@@ -96,43 +174,25 @@ return {
       }
       opts.sections.lualine_x = {}
 
-      -- Breadcrumb chip highlights; reapplied because colorschemes reset them.
+      -- Chip cap highlights (pre-blended, so not plain theme colors); the chip
+      -- bodies and every other status line group come from themes/color_groups.lua.
       local function setup_breadcrumb_hl()
-        local p = P.get()
-        for i, bg in ipairs(p.chips.bgs) do
-          vim.api.nvim_set_hl(0, "LualineBreadcrumbSep" .. i, { fg = p.chips.arrow, bg = bg })
-          -- Cap + body pair per rotating chip background (caps pre-blended).
-          vim.api.nvim_set_hl(0, "LualineChipCap" .. i, { fg = P.blend_cap(bg), bg = p.surface ~= "NONE" and p.surface or nil })
-          vim.api.nvim_set_hl(0, "LualineChipBody" .. i, { fg = p.chips.fg, bg = bg })
+        local surface = palette.get().statusline_bg
+        for i, bg in ipairs(chip_bgs()) do
+          vim.api.nvim_set_hl(0, "LualineChipCap" .. i, { fg = blend_cap(bg), bg = surface ~= "NONE" and surface or nil })
         end
-        vim.api.nvim_set_hl(0, "LualineBreadcrumbStatus", { fg = p.chips.fg, bg = p.chips.bgs[2] or p.chips.bgs[1] })
       end
       setup_breadcrumb_hl()
 
-      -- Git branch chip highlights from the theme palette.
-      local function setup_git_hl()
-        local g = P.get().git
-        vim.api.nvim_set_hl(0, "LualineGitBranch", { fg = g.fg, bg = g.bg })
-      end
-      setup_git_hl()
-
-      -- Reapply the lualine mode theme + StatusLine highlights after theme changes.
+      -- Reapply the lualine mode theme after theme changes.
       local function setup_lualine_theme_hl()
         local ok, lualine = pcall(require, "lualine")
         if not ok then return end
         local cfg = lualine.get_config()
         cfg.options = cfg.options or {}
-        cfg.options.theme = P.lualine_theme()
+        cfg.options.theme = lualine_theme()
         lualine.setup(cfg)
-        local p = P.get()
-        vim.api.nvim_set_hl(0, "StatusLine",   { fg = p.fg, bg = p.surface })
-        vim.api.nvim_set_hl(0, "StatusLineNC", { fg = p.muted, bg = p.surface })
       end
-      vim.defer_fn(function()
-        local p = P.get()
-        vim.api.nvim_set_hl(0, "StatusLine",   { fg = p.fg, bg = p.surface })
-        vim.api.nvim_set_hl(0, "StatusLineNC", { fg = p.muted, bg = p.surface })
-      end, 50)
 
       -- Git branch.
       local function has_git_branch()
@@ -142,7 +202,7 @@ return {
       local function has_revision() return revision_label.get() ~= nil end
       -- A chip on the git background: caps around text_fn, shown while cond holds.
       local function git_chip(text_fn, cond)
-        local function bg() return P.get().git.bg end
+        local function bg() return palette.get().status_git_bg end
         return {
           chip_cap(cap_l, bg, cond),
           { text_fn, cond = cond, padding = { left = 1, right = 1 }, separator = "", color = function() return { bg = bg() } end },
@@ -165,22 +225,10 @@ return {
         padding = { left = 1, right = 1 },
         separator = "",
         color = function()
-          return { fg = P.get().chips.sep }
+          return { fg = palette.get().status_chip_sep }
         end,
         cond = function() return has_git_branch() or has_revision() end,
       })
-
-      -- Diagnostics pill highlights from the theme palette.
-      local function setup_diag_hl()
-        local d = P.get().diag
-        vim.api.nvim_set_hl(0, "DiagPillCap",   { fg = d.cap, bg = d.cap_bg })
-        vim.api.nvim_set_hl(0, "DiagPillBase",  { fg = d.base, bg = d.bg })
-        vim.api.nvim_set_hl(0, "DiagPillError", { fg = d.error, bg = d.bg })
-        vim.api.nvim_set_hl(0, "DiagPillWarn",  { fg = d.warn, bg = d.bg })
-        vim.api.nvim_set_hl(0, "DiagPillInfo",  { fg = d.info, bg = d.bg })
-        vim.api.nvim_set_hl(0, "DiagPillHint",  { fg = d.hint, bg = d.bg })
-      end
-      setup_diag_hl()
 
       -- Remove LazyVim defaults before adding custom diagnostics/LSP/tool chips.
       local new_c = {}
@@ -203,7 +251,7 @@ return {
         local h = d[vim.diagnostic.severity.HINT] or 0
         return e + w + inf + h > 0
       end
-      table.insert(opts.sections.lualine_x, 1, chip_cap(cap_r, function() return P.get().diag.container end, has_diagnostics))
+      table.insert(opts.sections.lualine_x, 1, chip_cap(cap_r, function() return palette.get().status_diag_container end, has_diagnostics))
       table.insert(opts.sections.lualine_x, 1, {
         function()
           local d = vim.diagnostic.count(0)
@@ -222,12 +270,12 @@ return {
         cond = has_diagnostics,
         separator = "",
         color = function()
-          local p = P.get()
-          return { fg = p.muted, bg = p.diag.container }
+          local p = palette.get()
+          return { fg = p.statusline_muted, bg = p.status_diag_container }
         end,
         padding = { left = 1, right = 1 },
       })
-      table.insert(opts.sections.lualine_x, 1, chip_cap(cap_l, function() return P.get().diag.container end, has_diagnostics))
+      table.insert(opts.sections.lualine_x, 1, chip_cap(cap_l, function() return palette.get().status_diag_container end, has_diagnostics))
 
       -- Icons for the LSP/tool chips.
       local lsp_icons = {
@@ -265,38 +313,13 @@ return {
         jdtls          = "󰬷 ",
       }
 
-      -- Per-server highlight groups for the LSP/tool status chips.
-      local function setup_lsp_hl()
-        local p = P.get()
-        local servers = P.lsp_servers()
-        vim.api.nvim_set_hl(0, "LualineLspBase",        { fg = p.lsp.base, bg = p.lsp.bg })
-        vim.api.nvim_set_hl(0, "LualineCopilotOn",      { fg = servers.copilot or p.lsp.on, bg = p.lsp.bg })
-        vim.api.nvim_set_hl(0, "LualineCopilotSpinner", { fg = p.lsp.spinner, bg = p.lsp.bg })
-        vim.api.nvim_set_hl(0, "LualineCopilotOff",     { fg = p.lsp.off, bg = p.lsp.bg })
-        -- Servers without an explicit palette entry still get a theme accent.
-        vim.api.nvim_set_hl(0, "LualineLspFallback",    { fg = p.lsp.on, bg = p.lsp.bg })
-        -- Tool chips (fmt/eslint) color their own text; lualine function colors
-        -- resolve to empty groups here, so the chips embed these instead.
-        vim.api.nvim_set_hl(0, "LualineFmtOn",    { fg = servers.fmt or p.lsp.green, bg = p.lsp.bg })
-        vim.api.nvim_set_hl(0, "LualineEslintOn", { fg = servers.eslint or p.lsp.yellow, bg = p.lsp.bg })
-        vim.api.nvim_set_hl(0, "LualineToolOff",  { fg = p.lsp.off, bg = p.lsp.bg })
-        for name, fg in pairs(servers) do
-          local hl = "LualineLsp_" .. name:gsub("[%-%.]", "_")
-          vim.api.nvim_set_hl(0, hl, { fg = fg, bg = p.lsp.bg })
-        end
-      end
-      setup_lsp_hl()
-
       -- One refresh path keeps all statusline highlights in sync after theme/layout changes.
       local function refresh_statusline_colors(full)
         if full then
-          P.refresh_ghostty() -- terminal theme/opacity may have changed
+          ghostty_cache = nil -- terminal theme/opacity may have changed
           setup_lualine_theme_hl()
         end
         setup_breadcrumb_hl()
-        setup_git_hl()
-        setup_diag_hl()
-        setup_lsp_hl()
         local ok, lualine = pcall(require, "lualine")
         if ok then
           lualine.refresh({ place = { "statusline" } })
@@ -333,7 +356,7 @@ return {
       })
 
       -- Show attached language servers, excluding standalone ESLint/Copilot chips below.
-      table.insert(opts.sections.lualine_x, chip_cap(cap_l, function() return P.get().lsp.bg end))
+      table.insert(opts.sections.lualine_x, chip_cap(cap_l, function() return palette.get().status_lsp_bg end))
       table.insert(opts.sections.lualine_x, {
         function()
           local clients = vim.lsp.get_clients({ bufnr = 0 })
@@ -343,15 +366,14 @@ return {
           local labels = {
             cssls = "css",
           }
-          local servers = P.lsp_servers()
           for _, c in ipairs(clients) do
             if c.name == "eslint" or c.name == "copilot" or c.name == "emmet_language_server" then goto continue end
             if not seen[c.name] then
               seen[c.name] = true
               local icon = lsp_icons[c.name] or "󰒋 "
-              local hl = "LualineLsp_" .. c.name:gsub("[%-%.]", "_")
+              local hl = color_groups.server_hl(c.name)
               local label = labels[c.name] or c.name
-              if servers[c.name] then
+              if server_group[c.name] then
                 parts[#parts + 1] = "%#" .. hl .. "#" .. icon .. label .. "%#LualineLspBase#"
               else
                 parts[#parts + 1] = "%#LualineLspFallback#" .. icon .. label .. "%#LualineLspBase#"
@@ -363,8 +385,8 @@ return {
         end,
         separator = "",
         color = function()
-          local p = P.get()
-          return { fg = p.lsp.base, bg = p.lsp.bg }
+          local p = palette.get()
+          return { fg = p.status_lsp_base, bg = p.status_lsp_bg }
         end,
       })
 
@@ -386,8 +408,8 @@ return {
         end,
         separator = { left = "", right = "" },
         color = function()
-          local p = P.get()
-          return { fg = p.lsp.off, bg = p.lsp.bg }
+          local p = palette.get()
+          return { fg = p.status_lsp_off, bg = p.status_lsp_bg }
         end,
         cond = function()
           return LazyVim.has("copilot.lua")
@@ -402,12 +424,11 @@ return {
         end,
         separator = { left = "", right = "" },
         color = function()
-          local p = P.get()
-          -- fmt takes its identity color from the theme's server palette too.
-          local fmt_fg = P.lsp_servers().fmt or p.lsp.green
+          local p = palette.get()
+          local fmt_fg = p.server_format
           return (vim.g.autoformat == nil or vim.g.autoformat)
-            and { fg = fmt_fg, bg = p.lsp.bg }
-            or  { fg = p.lsp.off, bg = p.lsp.bg }
+            and { fg = fmt_fg, bg = p.status_lsp_bg }
+            or  { fg = p.status_lsp_off, bg = p.status_lsp_bg }
         end,
       })
 
@@ -423,17 +444,17 @@ return {
           return #vim.lsp.get_clients({ name = "eslint", bufnr = 0 }) > 0
         end,
         color = function()
-          local p = P.get()
+          local p = palette.get()
           local autosave_on = vim.g.eslint_autosave == nil or vim.g.eslint_autosave
           -- ESLint keeps its identity color; (A) in the text signals autosave.
-          local eslint_fg = P.lsp_servers().eslint or p.lsp.yellow
+          local eslint_fg = p.server_eslint
           return autosave_on
-            and { fg = eslint_fg, bg = p.lsp.bg }
-            or  { fg = p.lsp.off, bg = p.lsp.bg }
+            and { fg = eslint_fg, bg = p.status_lsp_bg }
+            or  { fg = p.status_lsp_off, bg = p.status_lsp_bg }
         end,
       })
       -- Right edge of the tool pill (fmt is always visible, so the pill never collapses).
-      table.insert(opts.sections.lualine_x, chip_cap(cap_r, function() return P.get().lsp.bg end))
+      table.insert(opts.sections.lualine_x, chip_cap(cap_r, function() return palette.get().status_lsp_bg end))
 
       opts.sections.lualine_z = {}
       opts.sections.lualine_y = {}
@@ -461,7 +482,7 @@ return {
           else
             color = existing_color or {}
           end
-          color.fg = color.fg or P.get().chips.fg
+          color.fg = color.fg or palette.get().status_chip_fg
           color.bg = bg_fn()
           return color
         end
@@ -483,7 +504,7 @@ return {
         local is_path_like = type(head) == "function" or head == "filename"
         if is_path_like then
           local bg_fn = function()
-            local bgs = P.get().chips.bgs
+            local bgs = chip_bgs()
             return bgs[((chip_index - 1) % #bgs) + 1]
           end
           local styled_comp = style_chip(comp, bg_fn)
@@ -499,9 +520,9 @@ return {
             local existing_color_fn = styled_comp.color
             styled_comp.color = function()
               local c = type(existing_color_fn) == "function" and existing_color_fn() or {}
-              local p = P.get()
-              c.fg = p.path.fg
-              c.bg = p.path.bg
+              local p = palette.get()
+              c.fg = p.status_path_fg
+              c.bg = p.status_path_bg
               return c
             end
           end
@@ -545,9 +566,9 @@ return {
           end
           if chip_index == 1 then
             -- First chip (file path) is always visible; caps as own components.
-            table.insert(styled_c, chip_cap(cap_l, function() return P.get().path.bg end))
+            table.insert(styled_c, chip_cap(cap_l, function() return palette.get().status_path_bg end))
             table.insert(styled_c, styled_comp)
-            table.insert(styled_c, chip_cap(cap_r, function() return P.get().path.bg end))
+            table.insert(styled_c, chip_cap(cap_r, function() return palette.get().status_path_bg end))
           else
             table.insert(styled_c, styled_comp)
           end

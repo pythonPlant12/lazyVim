@@ -19,20 +19,9 @@ return {
       vim.g.matchup_matchparen_deferred = 1
     end,
     config = function()
-      -- Matching words and tags: bold, in their own syntax color, on the same
-      -- gray background as the word-under-cursor matches (vim-illuminate).
-      local function set_matchword_hl()
-        local ref_bg = require("themes.engine.palette").get().ref_bg
-          or (vim.o.background == "light" and "#E6E6E6" or "#3A3A4A")
-        vim.api.nvim_set_hl(0, "MatchWord", { bg = ref_bg, bold = true })
-        vim.api.nvim_set_hl(0, "MatchWordCur", { link = "MatchWord" })
-      end
-
-      set_matchword_hl()
-      vim.api.nvim_create_autocmd("ColorScheme", {
-        group = vim.api.nvim_create_augroup("MatchupWordHl", { clear = true }),
-        callback = set_matchword_hl,
-      })
+      -- Matching words and tags: bold, in their own syntax color, on the
+      -- theme's `ref_bg` (themes/color_groups.lua).
+      require("themes.engine.palette").apply()
     end,
   },
 }

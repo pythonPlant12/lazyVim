@@ -9,12 +9,12 @@ M.theme = {
   searchingActiveBorderColor = { fg = "LazyGitActiveBorder", bold = true },
   cherryPickedCommitBgColor  = { fg = "Identifier" },
   cherryPickedCommitFgColor  = { fg = "Function" },
-  -- Normal and FloatBorder unless the theme sets brighter ones (themes/engine/plugin_groups.lua).
+  -- Normal and FloatBorder unless the theme sets brighter ones (themes/color_groups.lua).
   defaultFgColor             = { fg = "LazyGitText" },
   inactiveBorderColor        = { fg = "LazyGitInactiveBorder" },
   optionsTextColor           = { fg = "Function" },
   -- The Snacks default maps the active row to Visual; use the cursorline color, or the
-  -- theme's own LazyGit row color (themes/engine/plugin_groups.lua).
+  -- theme's own LazyGit row color (themes/color_groups.lua).
   selectedLineBgColor        = { bg = "LazyGitSelectedLine" },
   unstagedChangesColor       = { fg = "DiagnosticError" },
 }
@@ -69,8 +69,9 @@ local function with_theme(base)
   return table.concat(out, "\n")
 end
 
--- Write `base` with the theme colors to `path`. The theme engine changes highlights again up to
--- 100 ms after a colorscheme change (themes/engine/opaque.lua), so the write waits for that.
+-- Write `base` with the theme colors to `path`. Plugins change highlights for a moment after a
+-- colorscheme change and the theme engine sets them again (themes/engine/init.lua), so the
+-- write waits for that.
 function M.write(path, base)
   vim.defer_fn(function()
     local f = io.open(path, "w")

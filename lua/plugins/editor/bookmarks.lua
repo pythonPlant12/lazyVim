@@ -173,16 +173,17 @@ return {
         end
       end
 
-      local is_light = vim.o.background == "light"
+      local colors = require("themes.engine.palette").get()
       require("bookmarks").setup({
         picker = {
           entry_display = bookmark_entry_display,
         },
         signs = {
-          -- Use explicit sign colors because the plugin does not follow theme palettes.
+          -- The plugin wants colors at setup; the theme's `bookmark` groups
+          -- (themes/color_groups.lua) keep them right after a theme change.
           mark = {
-            color = is_light and "#7B5EA7" or "#9D85C9",
-            line_bg = is_light and "#EDE6F5" or "#2E2540",
+            color = colors.bookmark,
+            line_bg = colors.bookmark_line_bg,
           },
         },
       })

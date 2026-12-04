@@ -134,7 +134,7 @@ return {
     opts = {
       words = { enabled = false },
       -- Indent guides take one group per depth; the theme colors them
-      -- (themes/engine/plugin_groups.lua), and most themes use one color for all.
+      -- (themes/color_groups.lua), and most themes use one color for all.
       indent = {
         indent = { hl = { "SnacksIndent1", "SnacksIndent2", "SnacksIndent3", "SnacksIndent4", "SnacksIndent5", "SnacksIndent6" } },
         scope = { hl = { "SnacksIndentScope1", "SnacksIndentScope2", "SnacksIndentScope3", "SnacksIndentScope4", "SnacksIndentScope5", "SnacksIndentScope6" } },

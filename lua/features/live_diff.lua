@@ -216,7 +216,7 @@ end
 
 -- Show changed chars inside a changed line in red on the old side and green
 -- on the new side. Lines only on the old side, changed lines, and the filler
--- for lines of the other side take the side groups too (themes/engine/plugin_groups.lua);
+-- for lines of the other side take the side groups too (themes/color_groups.lua);
 -- most themes link them to the plain diff groups. A nil side clears the mapping.
 function M.color_diff_side(win, side)
   vim.wo[win].winhighlight = side and table.concat({

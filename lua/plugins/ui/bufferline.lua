@@ -32,13 +32,19 @@ return {
           return ref and ("%s @%s"):format(name, ref) or name
         end,
       })
-      -- Bufferline acts as a tabline; each theme owns its tab colors.
-      local palette = require("themes.tabline_palette").get
+      -- Bufferline acts as a tabline; each theme owns its tab colors (`tab_*`
+      -- in themes/color_groups.lua).
+      local color_groups = require("themes.color_groups")
 
-      -- Map palette colors onto every bufferline tab highlight group.
+      -- Map the theme's tab colors onto every bufferline tab highlight group.
       local function tab_highlights()
-        local c = palette()
-        local bold = c.bold ~= false -- a theme may draw the active tab regular (tabline.bold = false)
+        local p = require("themes.engine.palette").get()
+        local c = {
+          bg = p.tab_bg, fg = p.tab_fg, muted = p.tab_muted, border = p.tab_border,
+          active_bg = p.tab_active_bg, active_fg = p.tab_active_fg,
+        }
+        -- A theme may draw the active tab regular (style `tab_bold`).
+        local bold = color_groups.style(color_groups.is_active() and color_groups.active.styles, "tab_bold")
         return {
           fill                    = { bg = c.bg },
           background              = { fg = c.muted, bg = c.bg },

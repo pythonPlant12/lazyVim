@@ -2,18 +2,6 @@
 return {
   {
     "lewis6991/gitsigns.nvim",
-    init = function()
-      -- Keep blame/inlay hint colors aligned with the active theme palette.
-      local function apply_blame_hl()
-        local theme = type(vim.g.theme_custom_hl) == "table" and vim.g.theme_custom_hl.name == vim.g.colors_name and vim.g.theme_custom_hl or {}
-        local blame_fg = theme.blame_fg
-        if not blame_fg then return end
-        vim.api.nvim_set_hl(0, "GitSignsCurrentLineBlame", { fg = blame_fg, bg = "NONE" })
-        vim.api.nvim_set_hl(0, "LspInlayHint", { fg = blame_fg, bg = "NONE" })
-      end
-      vim.api.nvim_create_autocmd("ColorScheme", { callback = apply_blame_hl })
-      apply_blame_hl()
-    end,
     opts = {
       current_line_blame = true,
       -- The branch icon first, as in Zed's inline blame (the statusline branch icon).

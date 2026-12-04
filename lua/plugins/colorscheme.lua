@@ -5,24 +5,10 @@ local f = io.open(state_file, "r")
 local cs
 local catppuccin_flavour = "mocha"
 
-local valid_schemes = {
-  ["default-dark"] = true,
-  ["default-light"] = true,
-  ["islands-dark"] = true,
-  ["islands-white"] = true,
-  ["islands-light"] = true,
-  ["islands-rose-pine-dark"] = true,
-  ["islands-rose-pine-light"] = true,
-  ["cursor-dark"] = true,
-  ["cursor-dark-midnight"] = true,
-  ["cursor-dark-midnight-dimmed"] = true,
-  ["cursor-light"] = true,
-  ["rose-pine"] = true,
-  ["rose-pine-dawn"] = true,
-  ["rose-pine-moon"] = true,
-  ["rose-pine-dark-dimmed"] = true,
-  ["zed-dark"] = true,
-}
+local themes = require("themes")
+local dawn = require("themes.overrides.rose-pine-dawn")
+-- Colorschemes of the rose-pine plugin (own themes are lua/themes/<name>.lua).
+local plugin_schemes = { ["rose-pine"] = true, ["rose-pine-dawn"] = true, ["rose-pine-moon"] = true }
 
 if f then
   local saved = f:read("*l")
@@ -32,7 +18,7 @@ if f then
     if saved:match("^catppuccin:") then
       catppuccin_flavour = saved:sub(12)
       cs = "catppuccin"
-    elseif valid_schemes[saved] then
+    elseif plugin_schemes[saved] or themes.own(saved) then
       cs = saved
     end
   end
@@ -44,36 +30,19 @@ if not cs then
   cs = appearance == "Dark" and "default-dark" or "default-light"
 end
 
--- Set background/lualine hint before UI plugins derive their palettes.
-do
-  local light_schemes = {
-    ["default-light"] = true,
-    ["islands-white"] = true,
-    ["islands-light"] = true,
-    ["islands-rose-pine-light"] = true,
-    ["rose-pine-dawn"] = true,
-    ["cursor-light"] = true,
-  }
-  local is_light = light_schemes[cs] or (cs == "catppuccin" and catppuccin_flavour == "latte")
-  vim.o.background = is_light and "light" or "dark"
-  if cs == "cursor-dark" or cs == "cursor-dark-midnight" or cs == "cursor-dark-midnight-dimmed" or cs == "cursor-light" then
-    vim.g._lualine_theme_hint = cs
-  elseif cs == "default-light" or cs == "islands-white" or cs == "islands-light" then
-    vim.g._lualine_theme_hint = "islands-light"
-  elseif cs == "default-dark" or cs == "islands-dark" then
-    vim.g._lualine_theme_hint = "islands-dark"
-  else
-    vim.g._lualine_theme_hint = cs:find("^islands") and ("islands-" .. (is_light and "light" or "dark")) or "auto"
-  end
-end
-
-local is_transparent_theme_name = require("themes.engine.transparency").is_transparent_name
+-- Set the background before UI plugins derive their palettes.
+local own = themes.own(cs)
+local is_light = own and own.background == "light"
+  or cs == "rose-pine-dawn"
+  or (cs == "catppuccin" and catppuccin_flavour == "latte")
+vim.o.background = is_light and "light" or "dark"
+local transparent = own ~= nil and own.colors.bg == "NONE"
 
 return {
   {
     "LazyVim/LazyVim",
     opts = {
-      colorscheme = cs,
+      colorscheme = function() themes.load(cs) end,
     },
   },
   {
@@ -82,8 +51,6 @@ return {
     optional = true,
     opts = function(_, opts)
       opts = opts or {}
-      local transparent = is_transparent_theme_name(cs)
-
       -- Transparent themes keep the dim backdrop behind Snacks floats.
       opts.styles = opts.styles or {}
       local function merge_style(name, style)
@@ -126,47 +93,7 @@ return {
     name = "rose-pine",
     lazy = true,
     opts = {
-      palette = {
-        dawn = {
-          _nc = "#fbfbfd",
-          base = "#fbfbfd",
-          surface = "#fbfbfd",
-          overlay = "#f1f2f5",
-          muted = "#6f6a7f",
-          subtle = "#8e899b",
-          text = "#4f4a63",
-          love = "#a34655",
-          gold = "#8a6b35",
-          rose = "#9f5572",
-          pine = "#68647a",
-          foam = "#6f6a7f",
-          iris = "#7d5fa6",
-          leaf = "#5f7f52",
-          highlight_low = "#f1f2f5",
-          highlight_med = "#dedcf0",
-          highlight_high = "#cec9d6",
-        },
-      },
-      before_highlight = function(group, highlight, palette)
-        if palette.base ~= "#fbfbfd" then
-          return
-        end
-
-        local overrides = {
-          String = { fg = "#5f7f52" },
-          Character = { fg = "#5f7f52" },
-          ["@string"] = { fg = "#5f7f52" },
-          Directory = { fg = "#4f4a63", bold = true },
-          NormalFloat = { fg = "#4f4a63", bg = "#fbfbfd" },
-          Pmenu = { fg = "#4f4a63", bg = "#fbfbfd" },
-        }
-        if overrides[group] then
-          highlight.link = nil
-          for key, value in pairs(overrides[group]) do
-            highlight[key] = value
-          end
-        end
-      end,
+      palette = { dawn = dawn.plugin_palette },
       styles = {
         italic = false,
         bold = false,

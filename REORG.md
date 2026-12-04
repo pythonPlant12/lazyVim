@@ -7,7 +7,7 @@ each theme fully defined in one file, everything briefly commented, nothing brok
 
 ```
 init.lua                  -- bootstraps lua/config/lazy.lua
-colors/<theme>.lua        -- ONE complete theme per file: palette, UI/plugin/git/diff
+lua/themes/<theme>.lua    -- ONE complete theme per file: palette, UI/plugin/git/diff
                           -- colors, lualine palette, transparency. Source of truth.
 lua/
   config/                 -- options, lazy.nvim setup, entry delegators
@@ -23,10 +23,11 @@ lua/
                           -- noice, snacks, trouble, which-key
     themes.lua            -- catppuccin + rose-pine plugin specs, colorscheme pick
   themes/
-    engine/               -- theme machinery (was autocmds/highlights.lua):
-                          -- applies a theme's declared colors to plugin UIs,
-                          -- transparency, cursor, keyword/semantic normalization
-    semantic.lua          -- token-group registry (kept)
+    color_groups.lua      -- the logical color groups: which highlight groups
+                          -- share a color. The one source of truth; a theme
+                          -- only gives a color per group
+    engine/               -- keeps the theme's groups applied while plugins
+                          -- load; derives colors for themes of other plugins
   features/               -- big custom logic, one module per feature
                           -- (lazygit edit, window resize mode, stub generator,
                           --  search grep, tab jump, lsp resolver, git statusline)
@@ -41,7 +42,7 @@ lua/
 - [x] B. Mechanical plugin splits (one plugin per file, subdir imports, drop
       ui.lua/ui/core.lua shim, delete example.lua)
 - [x] C. Themes: move per-theme conditionals (statusline palettes, rose-pine
-      dawn block, transparency lists) into colors/<theme>.lua declared data;
+      dawn block, transparency lists) into lua/themes/<theme>.lua declared data;
       highlights.lua becomes generic engine under lua/themes/engine/
 - [x] D. Extract big logic from keymaps into features/
 - [x] E. Simplify git diff view return-to-file logic (debug with user)
@@ -51,9 +52,9 @@ lua/
 ## Key wiring facts (for anyone reading later)
 
 - lazy.nvim imports: config/lazy.lua `{ import = "plugins" }` + per-subdir imports.
-- Each colors/<theme>.lua publishes `vim.g.theme_custom_hl` (+ new
-  `vim.g.theme_lualine`); the engine consumes those, with generic fallbacks
-  derived from standard highlight groups for external themes (catppuccin,
-  rose-pine).
+- Each lua/themes/<theme>.lua is independent: a table of colors by logical group
+  (status line and tab bar included). `require("themes").load(name)` applies one. For external themes
+  (catppuccin, rose-pine) themes/engine/palette.lua derives the plugin UI
+  colors from their standard highlight groups.
 - Theme switch: `<leader>ut` picker persists to stdpath("state")/theme, read at
   startup by plugins/colorscheme bootstrap.

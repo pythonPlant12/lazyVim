@@ -1,33 +1,19 @@
--- Theme engine entry point: applies the active theme's colors to all plugin
--- UIs and re-applies them whenever the colorscheme or relevant windows change.
--- Per-theme colors live in colors/<theme>.lua; this file only wires events.
+-- Theme engine entry point: keeps the highlight groups of the theme in use
+-- applied while plugins load and windows open. The groups and their colors are
+-- in themes/color_groups.lua and themes/<theme>.lua; this file only wires events.
 local transparency = require("themes.engine.transparency")
-local normalize = require("themes.engine.normalize")
 local opaque = require("themes.engine.opaque")
-local plugin_groups = require("themes.engine.plugin_groups")
-local html = require("themes.engine.html")
 local palette = require("themes.engine.palette")
-local rose_pine_dawn = require("themes.overrides.rose-pine-dawn")
 
--- Vim's regex javascript syntax (.vue <script> without a Treesitter parser)
--- links plain code to Special and braces to Function; keep them text-colored so
--- only LSP tokens add color.
-local function apply_regex_js_hl()
-  vim.api.nvim_set_hl(0, "javaScript", { link = "Identifier" })
-  vim.api.nvim_set_hl(0, "javaScriptBraces", { link = "Identifier" })
-end
-
--- Colorschemes reset highlight groups, so reapply all custom layers afterward.
+-- Plugins define their own groups when they load or attach, some of them a
+-- moment later; the theme's groups go on again after each of these delays.
 local function apply_all()
-  apply_regex_js_hl()
   transparency.apply_snacks_backdrop()
-  rose_pine_dawn.apply()
-  plugin_groups.apply_custom_hl()
-  normalize.apply_cursor_hl()
-  normalize.schedule_plain_keyword_hl()
-  normalize.schedule_semantic_token_hl()
-  opaque.schedule_default_opaque_hl()
-  transparency.schedule_transparent_hl()
+  palette.apply()
+  for _, delay in ipairs({ 20, 50, 200, 1000 }) do
+    vim.defer_fn(palette.apply, delay)
+  end
+  opaque.schedule()
 end
 
 vim.api.nvim_create_autocmd("ColorScheme", {
@@ -48,26 +34,21 @@ do
   end
 end
 
--- Some plugins create highlights after load/attach; delayed reapplies keep them aligned.
 vim.api.nvim_create_autocmd({ "FileType", "BufEnter", "TermOpen", "LspAttach" }, {
-  group = vim.api.nvim_create_augroup("PlainKeywordHl", { clear = true }),
-  callback = function()
-    normalize.schedule_plain_keyword_hl()
-    normalize.schedule_semantic_token_hl()
-    opaque.schedule_default_opaque_hl()
-  end,
+  group = vim.api.nvim_create_augroup("ThemeReapply", { clear = true }),
+  callback = apply_all,
 })
 
 -- Window events catch context/lazygit floating windows without doing work on every move.
 vim.api.nvim_create_autocmd({ "WinEnter", "BufWinEnter" }, {
   group = vim.api.nvim_create_augroup("DefaultOpaqueHl", { clear = true }),
-  callback = opaque.schedule_default_opaque_hl,
+  callback = opaque.schedule,
 })
 
 vim.api.nvim_create_autocmd("User", {
   pattern = { "VeryLazy", "LazyLoad" },
   group = vim.api.nvim_create_augroup("DefaultOpaquePluginHl", { clear = true }),
-  callback = opaque.schedule_default_opaque_hl,
+  callback = apply_all,
 })
 
 -- Once Snacks loads, wrap its set_hl to inject theme-aware diff colors on defaults.
@@ -81,15 +62,13 @@ vim.api.nvim_create_autocmd("User", {
     Snacks.util.set_hl = function(groups, opts)
       if opts and opts.default then
         local c = palette.get()
-        local context_bg = transparency.is_transparent_theme() and "NONE"
-          or palette.color_from_hl("Normal", "bg", c.diff_context or c.ref_bg)
         local overrides = {
-          DiffContext       = { bg = context_bg },
-          DiffContextLineNr = { bg = context_bg },
-          DiffAdd           = { bg = c.diff_add },
-          DiffDelete        = { bg = c.diff_del },
-          DiffAddLineNr     = { bg = c.diff_add },
-          DiffDeleteLineNr  = { bg = c.diff_del },
+          DiffContext       = { bg = c.picker_diff_context },
+          DiffContextLineNr = { bg = c.picker_diff_context },
+          DiffAdd           = { bg = c.picker_diff_add },
+          DiffDelete        = { bg = c.picker_diff_delete },
+          DiffAddLineNr     = { bg = c.picker_diff_add },
+          DiffDeleteLineNr  = { bg = c.picker_diff_delete },
         }
         for k, v in pairs(overrides) do
           if groups[k] ~= nil then
@@ -102,21 +81,11 @@ vim.api.nvim_create_autocmd("User", {
   end,
 })
 
--- Lazy.nvim has its own buffer highlights; align them with the active light/dark mode.
+-- The lazy.nvim window takes the theme's `lazy_*` colors (themes/color_groups.lua).
 vim.api.nvim_create_autocmd("FileType", {
   pattern = "lazy",
   group = vim.api.nvim_create_augroup("LazyHl", { clear = true }),
   callback = function()
-    local is_light = vim.o.background == "light"
-    local selection_bg = palette.get().select_bg
-    local hl = vim.api.nvim_set_hl
-    if is_light then
-      hl(0, "LazyNormal",     { fg = "#2F496F", bg = "#EAF2FB" })
-      hl(0, "LazyCursorLine", { fg = "#2F496F", bg = selection_bg, bold = true })
-    else
-      hl(0, "LazyNormal",     { fg = "#E8F0FA", bg = "#1C2D40" })
-      hl(0, "LazyCursorLine", { fg = "#E8F0FA", bg = selection_bg, bold = true })
-    end
     vim.opt_local.winhighlight = "Normal:LazyNormal,CursorLine:LazyCursorLine"
   end,
 })
@@ -131,20 +100,6 @@ vim.api.nvim_create_autocmd("ColorScheme", {
   callback = apply_grugfar_hl,
 })
 apply_grugfar_hl()
-
--- Template languages (HTML/Vue/Jinja) re-align when opened or after theme changes.
-vim.api.nvim_create_autocmd("FileType", {
-  group = vim.api.nvim_create_augroup("HtmlTsColors", { clear = true }),
-  pattern = { "html", "vue", "jinja", "jinja2", "htmldjango" },
-  callback = function()
-    vim.schedule(html.apply)
-  end,
-})
-vim.api.nvim_create_autocmd("ColorScheme", {
-  group = vim.api.nvim_create_augroup("HtmlTsColorsScheme", { clear = true }),
-  callback = html.apply,
-})
-html.apply()
 
 -- default-light: self/this/super/cls arrive from some servers as plain
 -- variables or classes (lua_ls self, Python super); give them the keyword

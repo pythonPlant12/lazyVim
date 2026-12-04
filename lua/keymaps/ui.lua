@@ -244,25 +244,10 @@ git:
   require("features.lazygit_theme").write(lazygit_cfg_dir .. "/config.yml", content)
 end
 
--- Pick the lualine theme hint that matches the given scheme/background.
-local function lualine_theme_hint(scheme, background)
-  if scheme == "default-light" or scheme == "islands-white" or scheme == "islands-light" then
-    return "islands-light"
-  end
-  if scheme == "default-dark" or scheme == "islands-dark" then
-    return "islands-dark"
-  end
-  if scheme == "cursor-dark" or scheme == "cursor-dark-midnight" or scheme == "cursor-dark-midnight-dimmed" or scheme == "cursor-light" then
-    return scheme
-  end
-  return scheme:find("^islands") and ("islands-" .. background) or "auto"
-end
-
--- Apply a colorscheme with matching background, lualine, and LazyGit theme.
+-- Apply a theme with matching background and LazyGit theme.
 local function apply_scheme(scheme, background)
   vim.o.background = background
-  vim.g._lualine_theme_hint = lualine_theme_hint(scheme, background)
-  vim.cmd.colorscheme(scheme)
+  require("themes").load(scheme)
   vim.g.theme_mode = background
   save_theme(scheme)
   update_lazygit_theme(scheme)
@@ -278,8 +263,7 @@ local function apply_theme_mode(mode)
     or { "default-light", "solarized-osaka", "morning", "habamax" }
 
   for _, scheme in ipairs(schemes) do
-    vim.g._lualine_theme_hint = lualine_theme_hint(scheme, background)
-    if pcall(vim.cmd.colorscheme, scheme) then
+    if pcall(require("themes").load, scheme) then
       vim.g.theme_mode = background
       save_theme(scheme)
       update_lazygit_theme(scheme)
@@ -301,8 +285,7 @@ local function apply_catppuccin(flavour)
   local bg = (flavour == "latte") and "light" or "dark"
   vim.o.background = bg
   require("catppuccin").setup({ flavour = flavour })
-  vim.g._lualine_theme_hint = "auto"
-  vim.cmd.colorscheme("catppuccin")
+  require("themes").load("catppuccin")
   vim.g.theme_mode = bg
   save_theme("catppuccin:" .. flavour)
   update_lazygit_theme(bg)
@@ -313,8 +296,7 @@ local function apply_rose_pine(variant)
   local cs = variant == "main" and "rose-pine" or ("rose-pine-" .. variant)
   local bg = variant == "dawn" and "light" or "dark"
   vim.o.background = bg
-  vim.g._lualine_theme_hint = "auto"
-  vim.cmd.colorscheme(cs)
+  require("themes").load(cs)
   vim.g.theme_mode = bg
   save_theme(cs)
   update_lazygit_theme(bg == "light" and "rose-pine-light" or "rose-pine-dark")
@@ -323,8 +305,7 @@ end
 -- Apply the dimmed dark Rose Pine variant.
 local function apply_rose_pine_dark_dimmed()
   vim.o.background = "dark"
-  vim.g._lualine_theme_hint = "auto"
-  vim.cmd.colorscheme("rose-pine-dark-dimmed")
+  require("themes").load("rose-pine-dark-dimmed")
   vim.g.theme_mode = "dark"
   save_theme("rose-pine-dark-dimmed")
   update_lazygit_theme("rose-pine-dark-dimmed")
@@ -335,12 +316,20 @@ local function apply_islands_rose_pine(variant)
   local cs = "islands-rose-pine-" .. variant
   local bg = variant == "light" and "light" or "dark"
   vim.o.background = bg
-  vim.g._lualine_theme_hint = "islands-" .. variant
-  vim.cmd.colorscheme(cs)
+  require("themes").load(cs)
   vim.g.theme_mode = bg
   save_theme(cs)
   update_lazygit_theme(cs)
 end
+
+-- :Theme <name> applies an own theme (lua/themes/<name>.lua) by name.
+vim.api.nvim_create_user_command("Theme", function(args)
+  local theme = require("themes").own(args.args)
+  if not theme then
+    return vim.notify("No theme " .. args.args, vim.log.levels.ERROR, { title = "Theme" })
+  end
+  apply_scheme(args.args, theme.background)
+end, { nargs = 1, complete = function() return require("themes").names() end })
 
 keymaps.set("n", "<leader>ut", function()
   local items = {

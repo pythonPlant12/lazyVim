@@ -26,17 +26,8 @@ return {
     config = function(_, opts)
       require("illuminate").configure(opts)
 
-      -- Reapply custom reference highlights after theme changes.
-      local function set_illuminate_hl()
-        local bg = require("themes.engine.palette").get().ref_bg
-          or (vim.o.background == "light" and "#E6E6E6" or "#3A3A4A")
-        vim.api.nvim_set_hl(0, "IlluminatedWordText", { bg = bg, underline = false })
-        vim.api.nvim_set_hl(0, "IlluminatedWordRead", { bg = bg, underline = false })
-        vim.api.nvim_set_hl(0, "IlluminatedWordWrite", { bg = bg, underline = false })
-      end
-
-      set_illuminate_hl()
-      vim.api.nvim_create_autocmd("ColorScheme", { callback = set_illuminate_hl })
+      -- The plugin defined its groups; put the theme's `ref_bg` back on them.
+      require("themes.engine.palette").apply()
     end,
   },
 }
