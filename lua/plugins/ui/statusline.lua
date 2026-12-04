@@ -15,28 +15,7 @@ end
 -- background by the opacity, or they look more saturated than the pill bodies.
 local ghostty_cache
 local function ghostty_info()
-  if ghostty_cache then return ghostty_cache end
-  ghostty_cache = { alpha = 1 }
-  local dir = vim.fn.expand("~/Library/Application Support/com.mitchellh.ghostty")
-  if vim.fn.isdirectory(dir) == 0 then dir = vim.fn.expand("~/.config/ghostty") end
-  local theme
-  local ok, lines = pcall(vim.fn.readfile, dir .. "/config")
-  if ok then
-    for _, l in ipairs(lines) do
-      local a = l:match("^%s*background%-opacity%s*=%s*([%d%.]+)")
-      if a then ghostty_cache.alpha = tonumber(a) or 1 end
-      theme = l:match("^%s*theme%s*=%s*(%S+)") or theme
-    end
-  end
-  if theme then
-    local ok2, tl = pcall(vim.fn.readfile, dir .. "/themes/" .. theme)
-    if ok2 then
-      for _, l in ipairs(tl) do
-        local bgc = l:match("^%s*background%s*=%s*(#%x%x%x%x%x%x)")
-        if bgc then ghostty_cache.backdrop = bgc break end
-      end
-    end
-  end
+  ghostty_cache = ghostty_cache or require("utils.ghostty").settings()
   return ghostty_cache
 end
 

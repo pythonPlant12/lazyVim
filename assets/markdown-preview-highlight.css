@@ -1,0 +1,74 @@
+/* Code block colors (highlight.js) from the --md-code-* variables of markdown-preview.css. */
+
+.hljs {
+  display: block;
+  overflow-x: auto;
+  padding: 0.5em;
+  color: var(--md-fg);
+  background: var(--md-code-bg);
+}
+
+.hljs-comment,
+.hljs-quote,
+.hljs-meta {
+  color: var(--md-code-comment);
+  font-style: italic;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-tag {
+  color: var(--md-code-keyword);
+}
+
+.hljs-string,
+.hljs-doctag,
+.hljs-regexp,
+.hljs-link {
+  color: var(--md-code-string);
+}
+
+.hljs-number {
+  color: var(--md-code-number);
+}
+
+.hljs-title,
+.hljs-section,
+.hljs-built_in,
+.hljs-builtin-name {
+  color: var(--md-code-function);
+}
+
+.hljs-type,
+.hljs-class .hljs-title,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class {
+  color: var(--md-code-type);
+}
+
+.hljs-literal,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-attr,
+.hljs-attribute {
+  color: var(--md-code-constant);
+}
+
+.hljs-addition {
+  color: var(--md-code-added);
+}
+
+.hljs-deletion {
+  color: var(--md-code-deleted);
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: bold;
+}

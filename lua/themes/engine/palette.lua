@@ -195,6 +195,23 @@ local function derive()
     server_java = constant,
     server_toml = type_fg,
     server_markdown = func,
+    -- Markdown preview in the browser.
+    md_bg = bg,
+    md_fg = fg,
+    md_muted = muted,
+    md_heading = color("Title", "fg") or fg,
+    md_link = func,
+    md_border = color("WinSeparator", "fg") or muted,
+    md_code_bg = cursorline,
+    md_code_comment = muted,
+    md_code_keyword = keyword or special,
+    md_code_string = string_fg,
+    md_code_number = number,
+    md_code_function = func,
+    md_code_type = type_fg,
+    md_code_constant = constant,
+    md_code_added = string_fg,
+    md_code_deleted = constant,
   }
   for _, name in ipairs({ "normal", "insert", "visual", "replace", "command" }) do
     colors["mode_" .. name .. "_fg"] = bg

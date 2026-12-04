@@ -653,6 +653,32 @@ M.groups = {
   lazygit_selected_bg = { from = "cursorline_bg", bg = { "LazyGitSelectedLine" } },
 
   ---------------------------------------------------------------------------
+  -- Markdown preview in the browser (plugins/editor/markdown.lua writes these
+  -- groups into the page CSS as --md-* variables). In a transparent theme
+  -- ("NONE") the page takes the background of the Ghostty theme.
+  ---------------------------------------------------------------------------
+  -- Page background, text, secondary text (block quotes, h6), headings.
+  md_bg = { from = "bg" },
+  md_fg = { from = "fg" },
+  md_muted = { from = "muted" },
+  md_heading = { from = "fg_bright" },
+  -- Links, rules and table borders, background of code blocks and inline code.
+  md_link = { from = "function" },
+  md_border = { from = "split" },
+  md_code_bg = { from = "cursorline_bg" },
+  -- Syntax colors of code blocks.
+  md_code_comment = { from = "comment" },
+  md_code_keyword = { from = "keyword" },
+  md_code_string = { from = "string" },
+  md_code_number = { from = "number" },
+  md_code_function = { from = "function" },
+  md_code_type = { from = "type" },
+  md_code_constant = { from = "constant" },
+  -- Added and removed lines of diff code blocks.
+  md_code_added = { from = "git_add" },
+  md_code_deleted = { from = "git_delete" },
+
+  ---------------------------------------------------------------------------
   -- Neovim messages and spelling. Unset: Neovim's defaults stay.
   ---------------------------------------------------------------------------
   -- Success: OK diagnostics and messages, words from another region (spell).
