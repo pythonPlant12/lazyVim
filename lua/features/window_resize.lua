@@ -36,20 +36,27 @@ function M.enter()
   local map = vim.keymap.set
   local o = { nowait = true, silent = true }
 
-  local function resize(cmd)
+  -- Move a border of the current window toward `dir`: its right (bottom) border when a window
+  -- is on that side, else its left (top) border. Without a window on either side, nothing moves.
+  local function resize(dir)
     return function()
-      for _ = 1, step do vim.cmd("wincmd " .. cmd) end
+      local vertical = dir == "left" or dir == "right"
+      local has_next = vim.fn.winnr(vertical and "l" or "j") ~= vim.fn.winnr()
+      if not has_next and vim.fn.winnr(vertical and "h" or "k") == vim.fn.winnr() then return end
+      local grow = has_next == (dir == "right" or dir == "down")
+      vim.cmd(("%dwincmd %s"):format(step, vertical and (grow and ">" or "<") or (grow and "+" or "-")))
     end
   end
 
-  map("n", "h",       resize(">"), o)
-  map("n", "l",       resize("<"), o)
-  map("n", "j",       resize("+"), o)
-  map("n", "k",       resize("-"), o)
-  map("n", "<Left>",  resize(">"), o)
-  map("n", "<Right>", resize("<"), o)
-  map("n", "<Up>",    resize("+"), o)
-  map("n", "<Down>",  resize("-"), o)
+  -- j is up and k is down, as in this config's inverted j/k movement.
+  map("n", "h",       resize("left"), o)
+  map("n", "l",       resize("right"), o)
+  map("n", "j",       resize("up"), o)
+  map("n", "k",       resize("down"), o)
+  map("n", "<Left>",  resize("left"), o)
+  map("n", "<Right>", resize("right"), o)
+  map("n", "<Up>",    resize("up"), o)
+  map("n", "<Down>",  resize("down"), o)
   map("n", "<Esc>",   M.exit, o)
   map("n", "q",       M.exit, o)
   map("n", "=",       function() vim.cmd("wincmd =") end, o)
