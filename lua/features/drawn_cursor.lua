@@ -4,8 +4,9 @@
 -- `cursor.draw`, the terminal cursor is hidden ('guicursor' group with
 -- blend=100) and the cell under the cursor takes the theme colors instead:
 -- a full-width block in Normal, Visual and Insert mode (each mode its own
--- color) and an underline in Replace mode, also on a closed fold. The command
--- line keeps the terminal cursor.
+-- color) and an underline in Replace mode, also on a closed fold. In Noice's
+-- command line popup, Noice draws the cursor cell (NoiceCursor) in the Insert
+-- colors; without Noice the command line keeps the terminal cursor.
 local M = {}
 
 local ns = vim.api.nvim_create_namespace("drawn_cursor")
@@ -30,6 +31,20 @@ local function kind(mode)
   return "normal"
 end
 
+-- With `real_cursor` off, Noice draws the command line cursor cell itself and
+-- hides the terminal cursor. Noice loads after the theme, so draw() sets it.
+local function noice_real_cursor(on)
+  local cmdline = package.loaded["noice.ui.cmdline"]
+  if cmdline then cmdline.real_cursor = on end
+end
+
+local function set_guicursor(value)
+  vim.o.guicursor = value
+  -- Noice restores the 'guicursor' it saved when its command line opened.
+  local hacks = package.loaded["noice.util.hacks"]
+  if hacks and hacks._guicursor then hacks._guicursor = value end
+end
+
 local function clear()
   if drawn.buf and vim.api.nvim_buf_is_valid(drawn.buf) then
     vim.api.nvim_buf_clear_namespace(drawn.buf, ns, 0, -1)
@@ -39,6 +54,7 @@ end
 
 local function draw()
   clear()
+  noice_real_cursor(false)
   local k = kind(vim.api.nvim_get_mode().mode)
   if not k then return end
   local win, buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
@@ -79,22 +95,34 @@ local function enable(c)
   hl(0, "DrawnCursorInsertCell",  { fg = c.text, bg = c.insert })
   hl(0, "DrawnCursorReplaceCell", { underline = true, sp = c.replace })
   hl(0, "DrawnCursorCmdline",     { bg = c.normal })
+  hl(0, "NoiceCursor",            { fg = c.text, bg = c.insert })
   -- The 'guicursor' groups hide the terminal cursor (blend=100).
   hl(0, "DrawnCursorNormal",  { bg = c.normal, blend = 100 })
   hl(0, "DrawnCursorInsert",  { bg = c.insert, blend = 100 })
   hl(0, "DrawnCursorReplace", { bg = c.replace, blend = 100 })
-  vim.o.guicursor = table.concat({
+  set_guicursor(table.concat({
     "n-v-sm-o:block-DrawnCursorNormal",
     "i-ve:block-DrawnCursorInsert",
     "r:hor20-DrawnCursorReplace",
     "c-ci-cr:ver25-DrawnCursorCmdline",
     "a:blinkwait0-blinkon0-blinkoff0",
-  }, ",")
+  }, ","))
 
   vim.api.nvim_clear_autocmds({ group = group })
-  vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "ModeChanged", "BufEnter", "WinEnter", "TextChanged", "TextChangedI", "WinScrolled" }, {
+  vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "BufEnter", "WinEnter", "TextChanged", "TextChangedI", "WinScrolled" }, {
     group = group,
     callback = draw,
+  })
+  -- A plugin can change mode inside nvim_win_call (Neo-tree's filter renders
+  -- its tree with `normal!` while the input stays in Insert mode). ModeChanged
+  -- then fires in that other window and no event follows when the call
+  -- returns, so draw again after it.
+  vim.api.nvim_create_autocmd("ModeChanged", {
+    group = group,
+    callback = function()
+      draw()
+      vim.schedule(draw)
+    end,
   })
   vim.api.nvim_create_autocmd("WinLeave", { group = group, callback = clear })
   draw()
@@ -103,7 +131,9 @@ end
 local function disable()
   vim.api.nvim_clear_autocmds({ group = group })
   clear()
-  vim.o.guicursor = default_guicursor
+  noice_real_cursor(vim.api.nvim__redraw ~= nil)
+  vim.api.nvim_set_hl(0, "NoiceCursor", { link = "Cursor" })
+  set_guicursor(default_guicursor)
 end
 
 -- Turn the drawn cursor on or off for the active theme.
