@@ -4,15 +4,14 @@
 -- `cursor.draw`, the terminal cursor is hidden ('guicursor' group with
 -- blend=100) and the cell under the cursor takes the theme colors instead:
 -- a full-width block in Normal, Visual and Insert mode (each mode its own
--- color) and an underline in Replace mode. The command line keeps the
--- terminal cursor.
+-- color) and an underline in Replace mode, also on a closed fold. The command
+-- line keeps the terminal cursor.
 local M = {}
 
 local ns = vim.api.nvim_create_namespace("drawn_cursor")
 local group = vim.api.nvim_create_augroup("DrawnCursor", { clear = true })
 local default_guicursor = vim.o.guicursor
 local drawn = {} -- { buf = number } of the current mark
-local terminal_visible = false
 
 -- The theme's cursor settings when it asks for a drawn cursor, else nil.
 local function settings()
@@ -31,18 +30,6 @@ local function kind(mode)
   return "normal"
 end
 
--- The 'guicursor' groups: hidden (blend=100), or shown where the cursor
--- cannot be drawn (a closed fold).
-local function set_terminal_cursor(visible)
-  local c = settings()
-  if not c then return end
-  terminal_visible = visible
-  local blend = visible and 0 or 100
-  vim.api.nvim_set_hl(0, "DrawnCursorNormal",  { bg = c.normal, blend = blend })
-  vim.api.nvim_set_hl(0, "DrawnCursorInsert",  { bg = c.insert, blend = blend })
-  vim.api.nvim_set_hl(0, "DrawnCursorReplace", { bg = c.replace, blend = blend })
-end
-
 local function clear()
   if drawn.buf and vim.api.nvim_buf_is_valid(drawn.buf) then
     vim.api.nvim_buf_clear_namespace(drawn.buf, ns, 0, -1)
@@ -56,17 +43,20 @@ local function draw()
   if not k then return end
   local win, buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
   local row, col = unpack(vim.api.nvim_win_get_cursor(win))
-  -- A closed fold shows its fold text, not the line: use the terminal cursor.
-  local folded = vim.fn.foldclosed(row) ~= -1
-  if folded ~= terminal_visible then set_terminal_cursor(folded) end
-  if folded then return end
 
   local hl = k == "insert" and "DrawnCursorInsertCell" or k == "replace" and "DrawnCursorReplaceCell" or "DrawnCursorNormalCell"
   local line = vim.api.nvim_buf_get_lines(buf, row - 1, row, false)[1] or ""
   -- The character under the cursor (all of its bytes); a blank cell at the end
-  -- of the line and on a tab.
+  -- of the line and on a tab. A closed fold shows its fold text, so there the
+  -- character is the one on the screen.
   local char = " "
-  if col < #line then
+  local fold_start = vim.fn.foldclosed(row)
+  if fold_start ~= -1 then
+    char = vim.fn.screenstring(vim.fn.screenrow(), vim.fn.screencol())
+    if char == "" or char == "\t" then char = " " end
+    -- The mark goes on the line the fold shows (the cursor may be on a hidden line).
+    row, col, line = fold_start, 0, ""
+  elseif col < #line then
     char = line:sub(col + 1, col + 1 + vim.str_utf_end(line, col + 1))
     if char == "\t" then char = " " end
   end
@@ -89,7 +79,10 @@ local function enable(c)
   hl(0, "DrawnCursorInsertCell",  { fg = c.text, bg = c.insert })
   hl(0, "DrawnCursorReplaceCell", { underline = true, sp = c.replace })
   hl(0, "DrawnCursorCmdline",     { bg = c.normal })
-  set_terminal_cursor(false)
+  -- The 'guicursor' groups hide the terminal cursor (blend=100).
+  hl(0, "DrawnCursorNormal",  { bg = c.normal, blend = 100 })
+  hl(0, "DrawnCursorInsert",  { bg = c.insert, blend = 100 })
+  hl(0, "DrawnCursorReplace", { bg = c.replace, blend = 100 })
   vim.o.guicursor = table.concat({
     "n-v-sm-o:block-DrawnCursorNormal",
     "i-ve:block-DrawnCursorInsert",
@@ -110,7 +103,6 @@ end
 local function disable()
   vim.api.nvim_clear_autocmds({ group = group })
   clear()
-  terminal_visible = false
   vim.o.guicursor = default_guicursor
 end
 
