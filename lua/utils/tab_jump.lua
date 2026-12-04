@@ -17,12 +17,25 @@ local function canonical(path)
   return normalized:gsub("[\\/]$", "")
 end
 
--- Tabs to search: the current one first. With others_first it goes last, so
--- a copy in another tab wins (after a jumplist motion the current window
--- always shows the buffer).
+-- Another tab with a floating terminal (LazyGit) on top of its windows. A jump
+-- into it would leave the cursor under the float.
+local function covered(tab)
+  return tab ~= vim.api.nvim_get_current_tabpage()
+    and vim.iter(vim.api.nvim_tabpage_list_wins(tab)):any(function(win)
+      return vim.api.nvim_win_get_config(win).relative ~= "" and vim.bo[vim.api.nvim_win_get_buf(win)].buftype == "terminal"
+    end)
+end
+
+-- Tabs to search: the current one first, covered tabs after the other tabs.
+-- With others_first the current tab goes last, so a copy in another tab wins
+-- (after a jumplist motion the current window always shows the buffer).
 local function ordered_tabs(others_first)
   local current = vim.api.nvim_get_current_tabpage()
-  local tabs = vim.tbl_filter(function(tab) return tab ~= current end, vim.api.nvim_list_tabpages())
+  local tabs, under_float = {}, {}
+  for _, tab in ipairs(vim.api.nvim_list_tabpages()) do
+    if tab ~= current then table.insert(covered(tab) and under_float or tabs, tab) end
+  end
+  vim.list_extend(tabs, under_float)
   table.insert(tabs, others_first and #tabs + 1 or 1, current)
   return tabs
 end
@@ -62,20 +75,30 @@ local function restore_window_buf(bufnr, restore)
   pcall(vim.api.nvim_win_set_buf, restore.win, restore.buf)
 end
 
+-- Focus win. A window of a covered tab stays out of reach: bufnr opens in a
+-- new tab instead. Returns the window in focus.
+local function focus(win, bufnr)
+  if covered(vim.api.nvim_win_get_tabpage(win)) then
+    -- Not `tab sbuffer`: with 'switchbuf' it goes to the window under the float.
+    vim.cmd.tabnew()
+    vim.bo.bufhidden = "wipe"
+    pcall(vim.api.nvim_win_set_buf, 0, bufnr)
+  else
+    vim.api.nvim_set_current_win(win)
+  end
+  return vim.api.nvim_get_current_win()
+end
+
 -- Switch to the given tab/window; restore the old buffer in the window we left behind.
 local function goto_visible(tab, win, bufnr, opts)
   if not (tab and win) then
     return false
   end
 
-  local current_tab = vim.api.nvim_get_current_tabpage()
-  if tab ~= current_tab then
+  if tab ~= vim.api.nvim_get_current_tabpage() then
     restore_window_buf(bufnr, opts and opts.restore)
-    vim.api.nvim_set_current_tabpage(tab)
   end
-  if vim.api.nvim_get_current_win() ~= win then
-    vim.api.nvim_set_current_win(win)
-  end
+  focus(win, bufnr)
   return true
 end
 
@@ -202,25 +225,25 @@ local function loc_matches(snap)
 end
 
 -- Move focus to `snap`: switch its tab, focus its window, restore buffer, cursor and view.
--- When its window no longer shows its buffer and another window does, the step
--- goes to that window instead of loading the buffer a second time.
+-- When its window no longer shows its buffer, or sits in a covered tab, and
+-- another window shows the buffer, the step goes to that window instead of
+-- loading the buffer a second time.
 local function restore(snap)
   if not snap then return false end
+  local function moved_to(win)
+    M._retarget(snap.win, win, snap.buf)
+    snap.win = win
+  end
   local has_win = vim.api.nvim_win_is_valid(snap.win)
-  if not has_win or vim.api.nvim_win_get_buf(snap.win) ~= snap.buf then
+  if not has_win or covered(vim.api.nvim_win_get_tabpage(snap.win)) or vim.api.nvim_win_get_buf(snap.win) ~= snap.buf then
     local _, shown = M.find_visible_buf(snap.buf)
     if shown then
-      M._retarget(snap.win, shown, snap.buf)
-      snap.win = shown
+      moved_to(shown)
     elseif not has_win then
       return false
     end
   end
-  local tab = vim.api.nvim_win_get_tabpage(snap.win)
-  if vim.api.nvim_tabpage_is_valid(tab) then
-    pcall(vim.api.nvim_set_current_tabpage, tab)
-  end
-  pcall(vim.api.nvim_set_current_win, snap.win)
+  moved_to(focus(snap.win, snap.buf))
   if snap.buf and vim.api.nvim_buf_is_valid(snap.buf)
     and vim.api.nvim_win_get_buf(snap.win) ~= snap.buf then
     pcall(vim.api.nvim_win_set_buf, snap.win, snap.buf)
