@@ -13,8 +13,9 @@ M.theme = {
   defaultFgColor             = { fg = "LazyGitText" },
   inactiveBorderColor        = { fg = "LazyGitInactiveBorder" },
   optionsTextColor           = { fg = "Function" },
-  -- The Snacks default maps the active row to Visual; use the cursorline color.
-  selectedLineBgColor        = { bg = "CursorLine" },
+  -- The Snacks default maps the active row to Visual; use the cursorline color, or the
+  -- theme's own LazyGit row color (themes/engine/plugin_groups.lua).
+  selectedLineBgColor        = { bg = "LazyGitSelectedLine" },
   unstagedChangesColor       = { fg = "DiagnosticError" },
 }
 

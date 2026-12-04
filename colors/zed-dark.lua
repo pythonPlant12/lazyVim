@@ -71,6 +71,9 @@ vim.g.theme_custom_hl = {
   -- editor gray and the faint float border.
   lazygit_text = p.fg_bright,
   lazygit_inactive_border = p.muted,
+  -- The LazyGit float is on the surface, which is also the cursorline color, so the
+  -- selected row takes the file tree's selected row color.
+  lazygit_selected_bg = p.search,
   -- Zed's bracket colors by depth.
   rainbow = { "#0090ff", "#bdee63", "#995ad2", "#ffc53d", "#486fea", "#f76c14" },
   -- Indent guides by depth: Zed's accents at 0x33; the guide of the current scope at 0x66.
