@@ -30,6 +30,11 @@ local function bind_lazygit_tab_nav(buf)
     return false
   end
 
+  -- With no other tab, Ctrl-k opens an empty one.
+  local function next_tab()
+    if vim.fn.tabpagenr("$") == 1 then vim.cmd.tabnew() else vim.cmd.tabnext() end
+  end
+
   vim.keymap.set("t", "<C-j>", function()
     vim.cmd.stopinsert()
     vim.schedule(function() vim.cmd.tabprev() end)
@@ -41,7 +46,7 @@ local function bind_lazygit_tab_nav(buf)
   })
   vim.keymap.set("t", "<C-k>", function()
     vim.cmd.stopinsert()
-    vim.schedule(function() vim.cmd.tabnext() end)
+    vim.schedule(next_tab)
   end, {
     buffer = buf,
     nowait = true,
@@ -53,7 +58,7 @@ local function bind_lazygit_tab_nav(buf)
     silent = true,
     desc = "Previous tab from LazyGit",
   })
-  vim.keymap.set("n", "<C-k>", "<Cmd>tabnext<CR>", {
+  vim.keymap.set("n", "<C-k>", next_tab, {
     buffer = buf,
     silent = true,
     desc = "Next tab from LazyGit",
