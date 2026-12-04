@@ -3,14 +3,16 @@ vim.g._islands_opaque_default = true
 dofile(source)
 vim.g._islands_opaque_default = nil
 
--- Softer than islands-dark: the background a step lighter, a gray active line
--- and selection, and every color a little less strong (a milder Meteorite Gray
--- Dimmed: 80% of the saturation, bright colors pulled a tenth toward mid).
+-- Softer than islands-dark: the background a step lighter, a gray selection,
+-- the active line in the same gray, and every color a little less strong (a
+-- milder Meteorite Gray Dimmed: 80% of the saturation, bright colors pulled a
+-- tenth toward mid).
 local bg_from, bg_to = "#151619", "#1B1C20"
-local cursorline = "#222428"
 local selection = "#363940"
--- Islands blue selection and active line -> gray.
-local recolor_bg = { ["#253A63"] = selection, ["#1F2024"] = cursorline }
+local cursorline = selection
+-- Islands blue selection -> gray. Its active line color, on the active tab
+-- too, stays a darker gray there.
+local recolor_bg = { ["#253A63"] = selection, ["#1F2024"] = "#222428" }
 
 package.loaded["themes.cursor"] = nil
 local dim = require("themes.cursor").dim
@@ -37,15 +39,30 @@ local function soften_table(t)
 end
 
 if type(vim.g.theme_custom_hl) == "table" then
+  -- The statusline panel; the treesitter-context panel shares it.
+  local surface, muted = "#2B2D30", "#A1A3AB"
   local t = vim.tbl_extend("force", vim.g.theme_custom_hl, {
     name = "default-dark",
     snacks_match = "#FFD6A3",
+    treesitter_context_bg = surface,
   })
   -- Opaque variant: statusline sits on a gray panel instead of transparency.
-  t.statusline = vim.tbl_deep_extend("force", t.statusline or {}, { surface = "#2B2D30" })
+  -- Mode, branch, path and LSP servers as Zed Dark: flat text on the panel, no
+  -- chips; the text a step whiter (Zed's bright and active line number grays).
+  local function flat() return { fg = "#DFE1E5", bg = surface } end
+  t.statusline = vim.tbl_deep_extend("force", t.statusline or {}, {
+    surface = surface,
+    mode = { normal = flat(), insert = flat(), visual = flat(), replace = flat(), command = flat() },
+    git = { bg = surface, fg = muted, green = "#7CA686", yellow = "#F2C55C", peach = "#CF8E6D", red = "#FA6675" },
+    path = { fg = muted, bg = surface },
+    lsp = { bg = surface },
+  })
   soften_table(t)
   t.select_bg = selection
   t.cursorline_bg = cursorline
+  -- As Zed Dark: a drawn full-width block cursor, a darker gray (the comment
+  -- color) in Insert mode.
+  t.cursor = { draw = true, normal = "#EAF0F8", insert = "#7B7E84", replace = "#C59177", text = bg_to }
   vim.g.theme_custom_hl = t
 end
 vim.g.colors_name = "default-dark"
@@ -69,7 +86,19 @@ local function soften_groups()
   -- Attributes, keys and HTML/Vue element names use the variable color
   -- (white-gray).
   local variable_fg = vim.api.nvim_get_hl(0, { name = "@variable", link = false }).fg
-  require("themes.semantic").apply(vim.api.nvim_set_hl, { member = { fg = variable_fg } })
+  -- Parameters a lighter purple, near Zed Dark's.
+  local param_fg = "#C7ACE9"
+  require("themes.semantic").apply(vim.api.nvim_set_hl, {
+    member = { fg = variable_fg },
+    parameter = { fg = param_fg },
+    ["parameter.builtin"] = { fg = param_fg },
+  })
+  vim.api.nvim_set_hl(0, "@lsp.type.typeParameter", { fg = param_fg })
+  -- Any token with the parameter modifier (basedpyright can send a type[...]
+  -- parameter as a class), above the token type's priority.
+  for _, lang in ipairs({ "", ".rust", ".typescript", ".javascript", ".python" }) do
+    vim.api.nvim_set_hl(0, "@lsp.mod.parameter" .. lang, { fg = param_fg })
+  end
   for _, g in ipairs({
     "htmlTagName", "htmlTagN", "htmlSpecialTagName",
     "@tag", "@tag.builtin", "@tag.html", "@tag.builtin.html", "@tag.vue", "@tag.builtin.vue",
@@ -77,6 +106,19 @@ local function soften_groups()
   }) do
     vim.api.nvim_set_hl(0, g, { fg = variable_fg })
   end
+  -- Classes, structs, enums, interfaces and type names take Zed Dark's type
+  -- color, unsoftened.
+  for _, g in ipairs({
+    "Type", "@constructor",
+    "@lsp.type.class", "@lsp.type.enum", "@lsp.type.interface", "@lsp.type.struct",
+    "@lsp.type.type", "@lsp.type.typeAlias", "@lsp.typemod.class.callable",
+  }) do
+    local spec = vim.api.nvim_get_hl(0, { name = g, link = false })
+    spec.fg = "#DBA39D"
+    vim.api.nvim_set_hl(0, g, spec)
+  end
+  -- The drawn cursor groups were softened above; set their exact colors again.
+  require("features.drawn_cursor").apply()
   vim.api.nvim_set_hl(0, "CursorLine", { bg = cursorline })
   for _, g in ipairs({ { "CursorLineNr", cursorline }, { "Visual", selection } }) do
     local spec = vim.api.nvim_get_hl(0, { name = g[1], link = false })
