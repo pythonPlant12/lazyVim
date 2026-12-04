@@ -288,7 +288,16 @@ local function first_hunk(other_buf)
     pcall(vim.cmd, "normal! ]c")
   end
 end
-M.first_hunk = first_hunk
+
+-- The current diff window goes to `view` (default: stays where it is) and the
+-- other pane lines up with it. Panes only line up after a command that
+-- scrolls, so this scrolls away and comes back.
+function M.keep_view(view)
+  view = view or vim.fn.winsaveview()
+  vim.cmd("keepjumps normal! gg")
+  vim.fn.winrestview(view)
+  vim.cmd("normal! zv")
+end
 
 -- Commit picker with a live background diff: moving through the list diffs
 -- the current buffer against the hovered commit without closing the list.
@@ -533,6 +542,9 @@ function M.pick(picker_opts)
   -- Diff mode with both panes scrolling together, same as the plain <C-g>fd diff.
   local function bind(w)
     vim.api.nvim_win_call(w, function() vim.cmd("diffthis") end)
+    -- At once, not a tick later (folds.lua): a view inside a closed diff fold
+    -- moves to the start of the fold.
+    vim.wo[w].foldenable = false
     vim.wo[w].scrollbind = true
     vim.wo[w].cursorbind = true
   end
@@ -569,15 +581,19 @@ function M.pick(picker_opts)
       -- Content changed under an existing diff; recompute it.
       vim.api.nvim_win_call(main_win, function() vim.cmd("diffupdate") end)
     end
-    -- Land on the first hunk instead of the top of the file on every hover.
-    -- The first diff lands on the caller's line instead, if given.
+    -- The caller's line wins (start_line: for the first diff only). Without
+    -- one the working file keeps its view, and a revision in the right pane,
+    -- new on every hover, starts on its first hunk.
     vim.api.nvim_win_call(main_win, function()
       local line = start_line or line_of and line_of(preview.ref)
       start_line = nil
       if line then
-        return vim.cmd(("normal! %dG"):format(line))
+        vim.cmd(("normal! %dG"):format(line))
+      elseif vim.api.nvim_get_current_buf() == main_buf then
+        M.keep_view()
+      else
+        first_hunk(preview.buf)
       end
-      first_hunk(preview.buf)
     end)
   end
 

@@ -311,6 +311,7 @@ color_diff_sides()
 local function open_file_diff_fullscreen(base)
   local orig_win = vim.api.nvim_get_current_win()
   local orig_buf = vim.api.nvim_get_current_buf()
+  local orig_view = vim.fn.winsaveview()
   require("gitsigns").diffthis(base)
 
   vim.defer_fn(function()
@@ -322,10 +323,11 @@ local function open_file_diff_fullscreen(base)
       end
     end
     if #diff_wins == 0 then return end
-    -- Start on the first hunk; '' goes back to the line before the diff.
-    local other = vim.iter(diff_wins):find(function(w) return w ~= orig_win end)
-    if other and vim.api.nvim_win_is_valid(orig_win) then
-      vim.api.nvim_win_call(orig_win, function() live_diff.first_hunk(vim.api.nvim_win_get_buf(other)) end)
+    -- The diff folds moved the cursor to a fold start. Open them before the
+    -- view returns, or it moves again.
+    for _, win in ipairs(diff_wins) do vim.wo[win].foldenable = false end
+    if vim.api.nvim_win_is_valid(orig_win) then
+      vim.api.nvim_win_call(orig_win, function() live_diff.keep_view(orig_view) end)
     end
 
     local close_autocmds = {}
