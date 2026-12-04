@@ -43,38 +43,23 @@ return {
     },
     opts = function(_, opts)
 
-      -- Detail toggle temporarily lowers renderer width thresholds, then restores originals.
-      local detail_components = {
-        file_size = true,
-        type = true,
-        last_modified = true,
-        created = true,
-      }
+      -- Detail columns by the level that shows them (I: 0 none, 1 size and
+      -- type, 2 the dates too). They start hidden and ignore the window width.
+      local detail_level = { file_size = 1, type = 1, last_modified = 2, created = 2 }
+      -- The width of the columns of each level: a side tree grows by it, or the
+      -- columns cover the names.
+      local detail_width = { [0] = 0, 22, 62 }
+      opts.default_component_configs = opts.default_component_configs or {}
+      for name in pairs(detail_level) do
+        opts.default_component_configs[name] = { enabled = false, required_width = 0 }
+      end
 
-      -- Recursively force-show (or restore) the detail columns across nested renderers.
-      local function toggle_renderer_details(components, show_all)
+      -- Show the detail columns of `level` across nested renderers.
+      local function set_detail_level(components, level)
         for _, component in ipairs(components or {}) do
-          local name = component[1]
-          if detail_components[name] then
-            if component.__orig_required_width == nil then
-              component.__orig_required_width = component.required_width
-            end
-            if component.__orig_enabled == nil then
-              component.__orig_enabled = component.enabled
-            end
-            if show_all then
-              component.required_width = 0
-              if name == "created" then
-                component.enabled = true
-              end
-            else
-              component.required_width = component.__orig_required_width
-              component.enabled = component.__orig_enabled
-            end
-          end
-          if name == "container" and component.content then
-            toggle_renderer_details(component.content, show_all)
-          end
+          local shown_from = detail_level[component[1]]
+          if shown_from then component.enabled = level >= shown_from end
+          if component[1] == "container" then set_detail_level(component.content, level) end
         end
       end
 
@@ -189,12 +174,19 @@ return {
       opts.window.mappings["]"]         = "next_source"
       opts.window.mappings["<"]         = false
       opts.window.mappings[">"]         = false
-      -- I toggles the extra detail columns for the whole tree.
+      -- I cycles the detail columns of the whole tree: none, size and type, with dates.
       opts.window.mappings["I"] = function(state)
-        state.__show_all_details = not state.__show_all_details
-        local show_all = state.__show_all_details
+        local from = state.__detail_level or 0
+        local level = (from + 1) % 3
+        state.__detail_level = level
         for _, renderer in pairs(state.renderers or {}) do
-          toggle_renderer_details(renderer, show_all)
+          set_detail_level(renderer, level)
+        end
+        if state.current_position == "left" or state.current_position == "right" then
+          local width = vim.api.nvim_win_get_width(state.winid) + detail_width[level] - detail_width[from]
+          vim.api.nvim_win_set_width(state.winid, width)
+          -- A tree closed with details opens again at their width.
+          state.window.width = width
         end
         require("neo-tree.ui.renderer").redraw(state)
       end
@@ -267,7 +259,6 @@ return {
         end
       end
 
-      opts.default_component_configs = opts.default_component_configs or {}
       -- Render file icons through mini.icons so Neo-tree matches the picker
       -- (<leader><leader>). A real nvim-web-devicons dependency elsewhere can
       -- defeat LazyVim's mini.icons mock, leaving Neo-tree on a different
