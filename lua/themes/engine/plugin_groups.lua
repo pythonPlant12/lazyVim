@@ -261,6 +261,10 @@ function M.apply_custom_hl()
 
   hl(0, "Folded",            { fg = c.fold_fg, bg = c.fold_bg })
   hl(0, "LazyGitActiveBorder", { fg = c.lazygit_border or palette.color_from_hl("Special", "fg") })
+  -- LazyGit text and inactive borders (features/lazygit_theme.lua): a theme can set
+  -- them brighter than its editor; otherwise they are Normal and FloatBorder.
+  hl(0, "LazyGitText",           c.lazygit_text and { fg = c.lazygit_text } or { link = "Normal" })
+  hl(0, "LazyGitInactiveBorder", c.lazygit_inactive_border and { fg = c.lazygit_inactive_border } or { link = "FloatBorder" })
   hl(0, "FoldColumn",        { fg = c.fold_fg, bg = c.fold_bg })
   hl(0, "UfoFoldedFg",       { fg = c.fold_fg })
   hl(0, "UfoFoldedBg",       { bg = c.fold_bg })

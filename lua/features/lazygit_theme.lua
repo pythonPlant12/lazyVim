@@ -9,8 +9,9 @@ M.theme = {
   searchingActiveBorderColor = { fg = "LazyGitActiveBorder", bold = true },
   cherryPickedCommitBgColor  = { fg = "Identifier" },
   cherryPickedCommitFgColor  = { fg = "Function" },
-  defaultFgColor             = { fg = "Normal" },
-  inactiveBorderColor        = { fg = "FloatBorder" },
+  -- Normal and FloatBorder unless the theme sets brighter ones (themes/engine/plugin_groups.lua).
+  defaultFgColor             = { fg = "LazyGitText" },
+  inactiveBorderColor        = { fg = "LazyGitInactiveBorder" },
   optionsTextColor           = { fg = "Function" },
   -- The Snacks default maps the active row to Visual; use the cursorline color.
   selectedLineBgColor        = { bg = "CursorLine" },
