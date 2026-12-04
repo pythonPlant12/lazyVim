@@ -7,8 +7,6 @@ return {
     "nvim-lualine/lualine.nvim",
     event = "VeryLazy",
     opts = function(_, opts)
-      require("features.git_status").setup()
-
       opts.options = vim.tbl_extend("force", opts.options or {}, {
         theme = P.lualine_theme(),
         section_separators = { left = "", right = "" },
@@ -114,12 +112,7 @@ return {
       -- Git branch chip highlights from the theme palette.
       local function setup_git_hl()
         local g = P.get().git
-        vim.api.nvim_set_hl(0, "LualineGitBase",   { fg = g.fg, bg = g.bg, bold = true })
-        vim.api.nvim_set_hl(0, "LualineGitBranch", { fg = g.fg, bg = g.bg, bold = true })
-        vim.api.nvim_set_hl(0, "LualineGitGreen",  { fg = g.green, bg = g.bg, bold = true })
-        vim.api.nvim_set_hl(0, "LualineGitYellow", { fg = g.yellow, bg = g.bg, bold = true })
-        vim.api.nvim_set_hl(0, "LualineGitPeach",  { fg = g.peach, bg = g.bg, bold = true })
-        vim.api.nvim_set_hl(0, "LualineGitRed",    { fg = g.red, bg = g.bg, bold = true })
+        vim.api.nvim_set_hl(0, "LualineGitBranch", { fg = g.fg, bg = g.bg })
       end
       setup_git_hl()
 
@@ -141,7 +134,7 @@ return {
         vim.api.nvim_set_hl(0, "StatusLineNC", { fg = p.muted, bg = p.surface })
       end, 50)
 
-      -- Git branch + working tree indicators (counts come from features/git_status).
+      -- Git branch.
       local function has_git_branch()
         return vim.b.gitsigns_head ~= nil and vim.b.gitsigns_head ~= ""
       end
@@ -159,21 +152,7 @@ return {
       opts.sections.lualine_b = git_chip(function()
         local branch = vim.b.gitsigns_head
         if not branch or branch == "" then return "" end
-        local parts = { "%#LualineGitBranch#󰘬 " .. branch }
-        local a, b = vim.g._git_ahead or 0, vim.g._git_behind or 0
-        local u, m, d, c = vim.g._git_untracked or 0, vim.g._git_modified or 0, vim.g._git_deleted or 0, vim.g._git_conflicted or 0
-        local indicators = {}
-        if a > 0 and b > 0 then table.insert(indicators, "%#LualineGitYellow#+-") end
-        if a > 0 and b == 0 then table.insert(indicators, "%#LualineGitGreen#+") end
-        if b > 0 and a == 0 then table.insert(indicators, "%#LualineGitPeach#-") end
-        if c > 0 then table.insert(indicators, "%#LualineGitRed#!") end
-        if u > 0 then table.insert(indicators, "%#LualineGitGreen#?") end
-        if m > 0 then table.insert(indicators, "%#LualineGitYellow#*") end
-        if d > 0 then table.insert(indicators, "%#LualineGitRed#x") end
-        if #indicators > 0 then
-          table.insert(parts, " " .. table.concat(indicators, "") .. "%#LualineGitBase#")
-        end
-        return table.concat(parts, "")
+        return "%#LualineGitBranch#󰘬 " .. branch
       end, has_git_branch)
       -- Revision chip: the commit in the revision diff of this tab
       -- (features/revision_label), the same in every pane of the tab.
@@ -523,7 +502,6 @@ return {
               local p = P.get()
               c.fg = p.path.fg
               c.bg = p.path.bg
-              c.gui = (c.gui and c.gui .. ",bold" or "bold")
               return c
             end
           end
