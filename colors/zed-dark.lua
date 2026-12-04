@@ -8,14 +8,14 @@ end
 vim.o.background = "dark"
 
 local p = {
-  bg = "#191a1c", -- editor, gutter, panels, status bar
-  surface = "#1f2024", -- active line, floats, menus, active tab
+  bg = "#191a1c", -- editor, gutter, panels
+  surface = "#1f2024", -- active line, floats, menus, active tab, status bar
   border = "#2b2d30",
   border_strong = "#43454a", -- invisibles, scrollbar thumb, active indent guide
   element_active = "#383a3f",
   fg = "#bcbec4",
   fg_bright = "#dfe1e5",
-  muted = "#6f737a", -- secondary text, file tree entries
+  muted = "#6f737a", -- secondary text
   disabled = "#4b5059", -- line numbers, placeholders, ignored files
   line_nr_active = "#a1a3ab",
   cursor = "#ced0d6",
@@ -67,6 +67,10 @@ vim.g.theme_custom_hl = {
   -- Matched bracket: the bracket keeps its color on the selection gray.
   match_paren_hl = { bg = p.selection },
   lazygit_border = p.accent,
+  -- LazyGit text near white and readable inactive panel titles, instead of the
+  -- editor gray and the faint float border.
+  lazygit_text = p.fg_bright,
+  lazygit_inactive_border = p.muted,
   -- Zed's bracket colors by depth.
   rainbow = { "#0090ff", "#bdee63", "#995ad2", "#ffc53d", "#486fea", "#f76c14" },
   -- Indent guides by depth: Zed's accents at 0x33; the guide of the current scope at 0x66.
@@ -103,7 +107,7 @@ vim.g.theme_custom_hl = {
   neotree_red = p.red,
   neotree_cursor_fg = p.fg,
   neotree_cursor_line_fg = p.fg,
-  neotree_fg = p.muted,
+  neotree_fg = p.fg,
   neotree_active_indent = p.border_strong,
   neotree_bold = false,
   param = p.param,
@@ -149,18 +153,18 @@ vim.g.theme_custom_hl = {
   blame_fg = p.hint, -- git blame and inlay hints
   ghost_fg = p.hint,
   statusline = {
-    surface = p.bg, fg = p.fg, muted = p.muted,
-    -- Zed's status bar is flat: plain text on the bar, no chips.
+    surface = p.surface, fg = p.fg, muted = p.muted,
+    -- Flat, as Zed's breadcrumb bar: plain text on the surface, no chips.
     mode = {
-      normal  = { fg = p.fg, bg = p.bg },
-      insert  = { fg = p.fg, bg = p.bg },
-      visual  = { fg = p.fg, bg = p.bg },
-      replace = { fg = p.fg, bg = p.bg },
-      command = { fg = p.fg, bg = p.bg },
+      normal  = { fg = p.fg, bg = p.surface },
+      insert  = { fg = p.fg, bg = p.surface },
+      visual  = { fg = p.fg, bg = p.surface },
+      replace = { fg = p.fg, bg = p.surface },
+      command = { fg = p.fg, bg = p.surface },
     },
-    git  = { bg = p.bg, fg = p.muted, green = p.green, yellow = p.yellow, peach = p.keyword, red = p.red },
-    diag = { cap = p.bg, cap_bg = p.bg, bg = p.bg, base = p.muted, error = p.red, warn = p.yellow, info = p.accent, hint = p.hint, container = p.bg },
-    lsp  = { bg = p.bg, base = p.muted, on = p.muted, spinner = p.yellow, green = p.green, yellow = p.yellow, off = p.disabled,
+    git  = { bg = p.surface, fg = p.muted, green = p.green, yellow = p.yellow, peach = p.keyword, red = p.red },
+    diag = { cap = p.surface, cap_bg = p.surface, bg = p.surface, base = p.muted, error = p.red, warn = p.yellow, info = p.accent, hint = p.hint, container = p.surface },
+    lsp  = { bg = p.surface, base = p.muted, on = p.muted, spinner = p.yellow, green = p.green, yellow = p.yellow, off = p.disabled,
       servers = {
         vtsls = p.func, ts_ls = p.func, tsserver = p.func, lua_ls = p.func,
         vue_ls = p.green, volar = p.green, bashls = p.green,
@@ -174,9 +178,9 @@ vim.g.theme_custom_hl = {
         bacon_ls = p.red, ["bacon-ls"] = p.red, jdtls = p.keyword,
         taplo = p.yellow, marksman = p.accent, fmt = p.green,
       } },
-    chips = { bgs = { p.bg, p.bg, p.bg }, fg = p.muted, arrow = p.disabled, sep = p.disabled },
+    chips = { bgs = { p.surface, p.surface, p.surface }, fg = p.muted, arrow = p.disabled, sep = p.disabled },
     -- The file path as Zed's breadcrumb: muted text.
-    path = { fg = p.muted, bg = p.bg },
+    path = { fg = p.muted, bg = p.surface },
   },
   -- Zed's tab bar: muted tabs on the bar, the active tab on the surface, not bold.
   tabline = { fg = p.muted, muted = p.muted, border = p.border, active_bg = p.surface, active_fg = p.fg, bg = p.bg, bold = false },
@@ -240,8 +244,8 @@ hl(0, "CurSearch",    { fg = p.bg, bg = p.yellow })
 hl(0, "IncSearch",    { fg = p.bg, bg = p.yellow, bold = true })
 hl(0, "MatchParen",   { bg = p.selection })
 
-hl(0, "StatusLine",   { fg = p.fg, bg = p.bg })
-hl(0, "StatusLineNC", { fg = p.muted, bg = p.bg })
+hl(0, "StatusLine",   { fg = p.fg, bg = p.surface })
+hl(0, "StatusLineNC", { fg = p.muted, bg = p.surface })
 hl(0, "TabLine",      { fg = p.muted, bg = p.bg })
 hl(0, "TabLineSel",   { fg = p.fg, bg = p.surface })
 hl(0, "TabLineFill",  { fg = p.muted, bg = p.bg })

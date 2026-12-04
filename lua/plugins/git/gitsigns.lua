@@ -16,7 +16,9 @@ return {
     end,
     opts = {
       current_line_blame = true,
-      current_line_blame_formatter = "   <author>, <author_time:%R> - <summary> ",
+      -- The branch icon first, as in Zed's inline blame (the statusline branch icon).
+      current_line_blame_formatter = "   󰘬  <author>, <author_time:%R> - <summary> ",
+      current_line_blame_formatter_nc = "   󰘬  <author>",
       current_line_blame_opts = {
         virt_text = true,
         virt_text_pos = "eol",
