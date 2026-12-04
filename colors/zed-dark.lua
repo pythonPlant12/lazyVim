@@ -57,10 +57,10 @@ vim.g.theme_custom_hl = {
   cursorline_nr = { fg = p.line_nr_active, bold = false },
   list_bg = p.list_sel,
   sidebar_cursor_bg = p.search,
-  -- Neovim draws the cursor (features/drawn_cursor.lua): a full-width block in
-  -- Zed's cursor color, a darker gray in Insert mode (Zed's comment gray), the character under it
-  -- in the background color.
-  cursor = { draw = true, normal = p.cursor, insert = p.comment, replace = p.cursor, text = p.bg },
+  -- A block cursor in Zed's cursor color, a darker gray in Insert mode (Zed's
+  -- comment gray), the character under it in the background color
+  -- (features/theme_cursor.lua).
+  cursor = { normal = p.cursor, insert = p.comment, replace = p.cursor, text = p.bg },
   -- Zed colors from Treesitter alone: LSP semantic tokens recolor nothing where
   -- Treesitter highlights (see the end of this file).
   treesitter_only = true,

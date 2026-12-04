@@ -40,29 +40,31 @@ end
 
 if type(vim.g.theme_custom_hl) == "table" then
   -- The statusline panel; the treesitter-context panel shares it.
-  local surface, muted = "#2B2D30", "#A1A3AB"
+  local surface, soft_fg = "#2B2D30", "#CED0D6"
   local t = vim.tbl_extend("force", vim.g.theme_custom_hl, {
     name = "default-dark",
     snacks_match = "#FFD6A3",
     treesitter_context_bg = surface,
+    -- As Zed Dark's tab bar: muted tabs on the editor background, the active
+    -- tab on the statusline panel, not bold.
+    tabline = { fg = "#6F737A", muted = "#6F737A", border = "#393B40", active_bg = surface, active_fg = "#BCBEC4", bg = bg_to, bold = false },
   })
   -- Opaque variant: statusline sits on a gray panel instead of transparency.
   -- Mode, branch, path and LSP servers as Zed Dark: flat text on the panel, no
-  -- chips; the text a step whiter (Zed's bright and active line number grays).
+  -- chips; the mode white, the branch and path a light gray.
   local function flat() return { fg = "#DFE1E5", bg = surface } end
   t.statusline = vim.tbl_deep_extend("force", t.statusline or {}, {
     surface = surface,
     mode = { normal = flat(), insert = flat(), visual = flat(), replace = flat(), command = flat() },
-    git = { bg = surface, fg = muted, green = "#7CA686", yellow = "#F2C55C", peach = "#CF8E6D", red = "#FA6675" },
-    path = { fg = muted, bg = surface },
+    git = { bg = surface, fg = soft_fg, green = "#7CA686", yellow = "#F2C55C", peach = "#CF8E6D", red = "#FA6675" },
+    path = { fg = soft_fg, bg = surface },
     lsp = { bg = surface },
   })
   soften_table(t)
   t.select_bg = selection
   t.cursorline_bg = cursorline
-  -- As Zed Dark: a drawn full-width block cursor, a darker gray (the comment
-  -- color) in Insert mode.
-  t.cursor = { draw = true, normal = "#EAF0F8", insert = "#7B7E84", replace = "#C59177", text = bg_to }
+  -- A block cursor, a darker gray (the comment color) in Insert mode.
+  t.cursor = { normal = "#EAF0F8", insert = "#7B7E84", replace = "#C59177", text = bg_to }
   vim.g.theme_custom_hl = t
 end
 vim.g.colors_name = "default-dark"
@@ -117,8 +119,8 @@ local function soften_groups()
     spec.fg = "#DBA39D"
     vim.api.nvim_set_hl(0, g, spec)
   end
-  -- The drawn cursor groups were softened above; set their exact colors again.
-  require("features.drawn_cursor").apply()
+  -- The cursor groups were softened above; set their exact colors again.
+  require("features.theme_cursor").apply()
   vim.api.nvim_set_hl(0, "CursorLine", { bg = cursorline })
   for _, g in ipairs({ { "CursorLineNr", cursorline }, { "Visual", selection } }) do
     local spec = vim.api.nvim_get_hl(0, { name = g[1], link = false })
