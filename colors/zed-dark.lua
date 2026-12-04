@@ -435,7 +435,8 @@ for _, g in ipairs({ "htmlTagN", "htmlTagName", "htmlSpecialTagName", "@construc
 end
 -- Vue directives (:title, @click, v-if) are attributes: the `:` `@` `#`, the
 -- directive name and its argument all take the attribute color.
-for _, g in ipairs({ "@keyword.directive.vue", "@keyword.modifier.vue", "@character.special.vue", "@property.vue" }) do
+for _, g in ipairs({ "@keyword.directive.vue", "@keyword.modifier.vue", "@character.special.vue", "@property.vue",
+  "@variable.member.vue" }) do
   hl(0, g, { fg = p.decorator })
 end
 for _, g in ipairs({ "htmlTag", "htmlEndTag" }) do hl(0, g, { fg = p.fg }) end
