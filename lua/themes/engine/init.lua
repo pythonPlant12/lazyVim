@@ -101,20 +101,23 @@ vim.api.nvim_create_autocmd("ColorScheme", {
 })
 apply_grugfar_hl()
 
--- default-light: self/this/super/cls arrive from some servers as plain
--- variables or classes (lua_ls self, Python super); give them the keyword
--- color like Treesitter's @variable.builtin.
+-- self/this/super/cls arrive from some servers as plain variables or classes
+-- (lua_ls self, Python super, rust-analyzer self in an #[async_trait] body);
+-- give them the keyword color like Treesitter's @variable.builtin. In Rust,
+-- use the selfKeyword color that `self` has outside the macro.
 local self_words = { self = true, this = true, super = true, cls = true }
 vim.api.nvim_create_autocmd("LspTokenUpdate", {
   group = vim.api.nvim_create_augroup("SelfKeywordHl", { clear = true }),
   callback = function(args)
-    if vim.g.colors_name ~= "default-light" then return end
     local token = args.data.token
-    if token.line ~= token.end_line then return end
+    if token.line ~= token.end_line or token.type == "selfKeyword" then return end
     local line = vim.api.nvim_buf_get_lines(args.buf, token.line, token.line + 1, false)[1] or ""
-    if self_words[line:sub(token.start_col + 1, token.end_col)] then
-      vim.lsp.semantic_tokens.highlight_token(token, args.buf, args.data.client_id, "@variable.builtin", { priority = 130 })
+    if not self_words[line:sub(token.start_col + 1, token.end_col)] then return end
+    local group = "@variable.builtin"
+    if vim.bo[args.buf].filetype == "rust" and next(vim.api.nvim_get_hl(0, { name = "@lsp.type.selfKeyword", link = false })) then
+      group = "@lsp.type.selfKeyword"
     end
+    vim.lsp.semantic_tokens.highlight_token(token, args.buf, args.data.client_id, group, { priority = 130 })
   end,
 })
 
