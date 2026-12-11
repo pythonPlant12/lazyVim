@@ -171,6 +171,7 @@ return {
 
       local prev_eslint = opts.servers.eslint or {}
       local prev_eslint_on_init = prev_eslint.on_init
+      local eslint_reported_errors = {}
 
       -- Prefer project ESLint config; fall back to one global config unless disabled.
       opts.servers.eslint = vim.tbl_deep_extend("force", prev_eslint, {
@@ -205,20 +206,43 @@ return {
           if prev_eslint_on_init then
             prev_eslint_on_init(client, init_result)
           end
+          -- The server pulls these settings through workspace/configuration
+          -- before it lints the first file, so setting them here is enough.
+          local settings = client.settings
+          local kind
           if client.root_dir == resolver.global_eslint_config_dir then
-            vim.defer_fn(function()
-              client.notify("workspace/didChangeConfiguration", {
-                settings = {
-                  eslint = {
-                    options = {
-                      overrideConfigFile = resolver.global_eslint_config_file,
-                    },
-                  },
-                },
-              })
-            end, 100)
+            settings.options = vim.tbl_extend("force", settings.options or {}, {
+              overrideConfigFile = resolver.global_eslint_config_file,
+            })
+            kind = "flat"
+          else
+            kind = resolver.eslint_config_kind(client.root_dir)
+          end
+          -- ESLint 8.21-8.56 reads eslint.config.* only with this opt-in;
+          -- without it the server looks for .eslintrc and every lint fails.
+          if kind then
+            settings.experimental = settings.experimental or {}
+            settings.experimental.useFlatConfig = kind == "flat"
           end
         end,
+        handlers = {
+          -- The default handler shows an error on each pull (every keystroke).
+          -- Show each distinct error once per client.
+          ["textDocument/diagnostic"] = function(err, result, ctx)
+            local codes = vim.lsp.protocol.ErrorCodes
+            if err and err.code ~= codes.ServerCancelled then
+              if err.code ~= codes.ContentModified then
+                local key = ctx.client_id .. "\0" .. err.message
+                if not eslint_reported_errors[key] then
+                  eslint_reported_errors[key] = true
+                  vim.notify(err.message, vim.log.levels.ERROR, { title = "ESLint" })
+                end
+              end
+              return
+            end
+            return vim.lsp.diagnostic.on_diagnostic(err, result, ctx)
+          end,
+        },
         settings = {
           format = true,
           workingDirectory = { mode = "location" },

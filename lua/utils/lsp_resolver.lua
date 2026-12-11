@@ -300,6 +300,20 @@ function M.eslint_has_project_config(bufnr)
   return false
 end
 
+-- "flat" when dir holds an eslint.config.* file, "eslintrc" for a legacy
+-- config, nil when dir has no config of its own.
+function M.eslint_config_kind(dir)
+  for _, name in ipairs(eslint_config_names) do
+    if is_file(join_path(dir, name)) then
+      return name:find("^eslint%.config%.") and "flat" or "eslintrc"
+    end
+  end
+  if package_json_has_eslint(dir) then
+    return "eslintrc"
+  end
+  return nil
+end
+
 function M.active_venv_dir()
   -- Shell-provided environments are used only when no project venv is found.
   local venv = normalize(vim.env.VIRTUAL_ENV)
