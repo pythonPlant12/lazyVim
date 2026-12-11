@@ -1,5 +1,5 @@
 -- Built-in multicursor (Neovim 0.13, :h multicursor) on the keys the old
--- multicursor.nvim setup used. Q itself is macro recording here (see
+-- multicursor.nvim setup used. Q itself is a no-op here (see
 -- keymaps/editing.lua), so every map below reaches the built-in commands
 -- through a noremap RHS ("Q", "zq", "q=", "]C" ...), never through Q directly.
 local M = {}

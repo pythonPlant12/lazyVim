@@ -16,13 +16,12 @@ local typescript_lsp_settings = require("lsp.typescript_settings")
 
 vim.keymap.set({ "n", "i", "x", "s" }, "<C-s>", "<Nop>", { noremap = true, silent = true })
 
--- Macro recording moved from q to Q: a stray q<letter> silently started
--- recording, and blink.cmp disables ALL completion (insert, / and :) while
--- recording. Q both starts (Q<register>) and stops (Q) a recording; q is a
--- no-op globally but keeps its buffer-local uses (popups, resize mode).
--- The built-in multicursor Q / q= are reached from keymaps/multicursor.lua.
-vim.keymap.set("n", "q", "<Nop>", { noremap = true, silent = true, desc = "Disabled (macro recording is on Q)" })
-vim.keymap.set("n", "Q", "q", { noremap = true, silent = true, desc = "Record macro" })
+-- Macro recording is disabled: a stray q<letter> silently started recording,
+-- and blink.cmp disables ALL completion (insert, / and :) while recording.
+-- q and Q are no-ops globally; q keeps its buffer-local uses (popups, resize
+-- mode). The built-in multicursor Q / q= are reached from keymaps/multicursor.lua.
+vim.keymap.set("n", "q", "<Nop>", { noremap = true, silent = true, desc = "Disabled (no macro recording)" })
+vim.keymap.set("n", "Q", "<Nop>", { noremap = true, silent = true, desc = "Disabled (no macro recording)" })
 
 -- Increment/decrement
 keymaps.set("n", "+", "C-a")
