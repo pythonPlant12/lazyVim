@@ -256,7 +256,8 @@ return {
       })
       table.insert(opts.sections.lualine_x, 1, chip_cap(cap_l, function() return palette.get().status_diag_container end, has_diagnostics))
 
-      -- Icons for the LSP/tool chips.
+      -- Icons for the LSP/tool chips. Ghostty draws copilot, ferris and bacon at full size over two
+      -- cells (font-codepoint-map), so they take a second space.
       local lsp_icons = {
         vtsls          = "󰛦 ",
         ts_ls          = "󰛦 ",
@@ -276,7 +277,7 @@ return {
         bashls         = " ",
         dockerls       = "󰡨 ",
         yamlls         = "󰘦 ",
-        copilot        = " ",
+        copilot        = "  ",
         ["null-ls"]    = "󱏿 ",
         ruff           = "󰉁 ",
         ruff_lsp       = "󰉁 ",
@@ -285,10 +286,10 @@ return {
         ty             = "󰄬 ",
         jinja_lsp      = "󰅩 ",
         ["jinja-lsp"]  = "󰅩 ",
-        bacon_ls       = " ",
-        ["bacon-ls"]   = " ",
-        rust_analyzer  = " ",
-        ["rust-analyzer"] = " ",
+        bacon_ls       = "  ",
+        ["bacon-ls"]   = "  ",
+        rust_analyzer  = "  ",
+        ["rust-analyzer"] = "  ",
         jdtls          = "󰬷 ",
       }
 
@@ -373,7 +374,7 @@ return {
       -- when copilot is not attached to the buffer at all.
       table.insert(opts.sections.lualine_x, {
         function()
-          local icon = " "
+          local icon = lsp_icons.copilot
           local ok, status = pcall(require, "copilot.status")
           local s = ok and status.data and status.data.status or ""
           if s == "InProgress" then
