@@ -93,7 +93,8 @@ end
 
 -- LazyGit config for e/E/D, in its own file after the user's config.yml (Snacks'
 -- YAML cannot hold custom commands). LazyGit's edit adds <f12>; E replaces "edit hunk".
--- D in the Files panel stays LazyGit's reset menu.
+-- D in the Files panel stays LazyGit's reset menu. D in a conflicted file diffs it, markers
+-- included, against HEAD.
 function M.configure_lazygit()
   local file = M.instance_file("lazygit-edit.yml")
   local files = vim.env.LG_CONFIG_FILE or ""
@@ -102,7 +103,7 @@ function M.configure_lazygit()
   local expect = ("python3 %s --expect"):format(vim.fn.shellescape(vim.fn.stdpath("config") .. "/scripts/lazygit-edit"))
   local commands = {}
   for _, c in ipairs({
-    { context = "files, staging, stagingSecondary", diff_context = "staging, stagingSecondary", args = "{{if not .SelectedFile}} folder=1{{end}}" },
+    { context = "files, staging, stagingSecondary", diff_context = "staging, stagingSecondary, mergeConflicts", args = "{{if not .SelectedFile}} folder=1{{end}}" },
     -- SelectedCommit is the very SelectedReflogCommit object when the view
     -- was opened from the reflog, SelectedSubCommit from a branch's commits.
     -- Which panel opened those is unknown: refs lists the local branch, remote
