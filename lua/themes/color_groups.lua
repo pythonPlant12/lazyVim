@@ -452,7 +452,7 @@ M.groups = {
     },
   },
   -- Built-in types (int, str, string).
-  type_builtin = { from = "special", fg = { "@type.builtin" } },
+  type_builtin = { from = "type", fg = { "@type.builtin" } },
   -- Generic type parameters (T in List<T>).
   type_parameter = { from = "type", fg = { "@lsp.type.typeParameter" } },
   -- The braces of a Lua table (Treesitter captures them as a constructor).
