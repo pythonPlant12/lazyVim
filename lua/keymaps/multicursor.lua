@@ -74,7 +74,10 @@ map("n", "<leader>mf", "q=", "MC: Toggle follow mode")
 -- Alt-Left/Right move by word (keymaps/ui.lua) unless cursors exist; then they
 -- jump between cursors.
 map({ "n", "x" }, "<M-Left>", function() return M.active() and "[C" or "b" end, "MC: Previous cursor / word back")
-map({ "n", "x" }, "<M-Right>", function() return M.active() and "]C" or "w" end, "MC: Next cursor / word forward")
+map("n", "<M-Right>", function()
+  return M.active() and "]C" or "<Cmd>lua require('features.word_end').forward()<CR>"
+end, "MC: Next cursor / after word end")
+map("x", "<M-Right>", function() return M.active() and "]C" or "e" end, "MC: Next cursor / word end")
 
 -- Keep the MCursor highlight visible across colorschemes.
 local function set_hl() vim.api.nvim_set_hl(0, "MCursor", { reverse = true, default = true }) end
