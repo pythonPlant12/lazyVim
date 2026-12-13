@@ -326,6 +326,17 @@ end, { desc = "Go to beginning of line (toggle ^/0)" })
 keymaps.set("n", "W", "$l", { desc = "Go past the end of line" })
 keymaps.set("v", "W", "$", { desc = "Go to end of line" })
 
+-- Scope motions: tf/tc to the end of the function/class body, Tf/Tc back to
+-- its start (Visual and Operator-pending). t/T + other chars stay flash.
+for lhs, args in pairs({
+  tf = { "function", true, "Till end of function body" },
+  Tf = { "function", false, "Till start of function body" },
+  tc = { "class", true, "Till end of class body" },
+  Tc = { "class", false, "Till start of class body" },
+}) do
+  keymaps.set({ "x", "o" }, lhs, function() require("features.scope_motion").motion(args[1], args[2]) end, { desc = args[3] })
+end
+
 -- Hover (show definition/error)
 keymaps.set("n", "<leader>k", function()
   vim.lsp.buf.hover()
