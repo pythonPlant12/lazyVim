@@ -63,6 +63,10 @@ return {
         "fallback",
       }
 
+      -- Up/Down always move between lines, even with the menu open.
+      opts.keymap["<Up>"] = false
+      opts.keymap["<Down>"] = false
+
       -- Escape always drops straight to normal mode, even with the menu open.
       opts.keymap["<Esc>"] = {
         function(cmp)
