@@ -12,8 +12,10 @@ return {
   },
   {
     -- Flash claims x-mode s by default; surround owns it now (n/o jumps keep working).
+    -- Char mode off: f/F/t/T are features.char_motion.
     "folke/flash.nvim",
     optional = true,
+    opts = { modes = { char = { enabled = false } } },
     keys = {
       { "s", mode = "x", false },
     },

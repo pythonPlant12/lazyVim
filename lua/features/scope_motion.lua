@@ -1,7 +1,7 @@
 -- tf/tc and Tf/Tc in Visual and Operator-pending mode: from the cursor to the
 -- end (t) or back to the start (T) of the body of the function/class around
 -- the cursor, like t]/T[ for brackets. The braces, `def ...:` and `end` stay
--- out. Other characters after t/T keep the flash.nvim till-char motion.
+-- out. Other characters after t/T keep the char motion (features.char_motion).
 local M = {}
 
 -- Body of the function/class at the cursor as {srow, scol, erow, ecol}:
@@ -12,17 +12,6 @@ local function body_range(capture)
   local ok_range, range = pcall(shared.textobject_at_point, "@" .. capture .. ".inner", "textobjects")
   if not ok_range or not range then return nil end
   return { range[1], range[2], range[4], range[5] }
-end
-
--- Byte column of the last char before (row, col), 0-based.
-local function last_char_before(row, col)
-  if col == 0 then
-    row = row - 1
-    col = #vim.api.nvim_buf_get_lines(0, row, row + 1, false)[1]
-    if col == 0 then return row, 0 end
-  end
-  local line = vim.api.nvim_buf_get_lines(0, row, row + 1, false)[1]
-  return row, col - 1 + vim.str_utf_start(line, col)
 end
 
 ---@param capture "function"|"class"
@@ -39,7 +28,7 @@ function M.motion(capture, forward)
   elseif vim.fn.mode(true):sub(1, 2) == "no" then
     row, col = range[3], range[4]
   else
-    row, col = last_char_before(range[3], range[4])
+    row, col = require("features.char_motion").step(range[3], range[4], false)
   end
   vim.api.nvim_win_set_cursor(0, { row + 1, col })
 end
