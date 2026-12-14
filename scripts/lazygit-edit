@@ -44,7 +44,7 @@ def remote_expr(server: str, expr: str, *, capture: bool = False) -> subprocess.
 
 
 def main() -> int:
-    # Lazygit's custom e/E: key=value pairs (commit, new_tab, folder)
+    # Lazygit's custom e/E/D/C: key=value pairs (commit, new_tab, diff, folder)
     # for the edit that follows. Nothing to do without a parent Neovim.
     if sys.argv[1:2] == ["--expect"]:
         if not os.environ.get("NVIM"):

@@ -151,6 +151,17 @@ function M.list_commits(ref, limit, cwd, path)
   return items, nil
 end
 
+-- pick's `left` for a file's history (list_commits with a path): the file
+-- before each commit, at its parent, under the name the commit before it gave
+-- the file (a rename changes the name).
+function M.history_left(items)
+  local before = {}
+  for i, it in ipairs(items) do
+    before[it.ref] = { ref = it.ref .. "^", path = (items[i + 1] or it).path }
+  end
+  return function(commit) return before[commit] or { ref = commit .. "^" } end
+end
+
 -- The file's repo-relative name at ref: `rel` itself, or the name it has
 -- there after a move. A move on this branch comes from the file's history
 -- (--follow), a move on ref from the renames since the merge base. nil when

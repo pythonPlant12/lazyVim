@@ -598,11 +598,8 @@ local function show_history(by_line, ask_branch)
       vim.notify(("No commits changed this %s on %s"):format(by_line and "line" or "file", branch), vim.log.levels.WARN, { title = title })
       return
     end
-    -- The file before a commit: at its parent, under the name the commit
-    -- before it gave the file (a rename changes the name).
-    local before, at, lnums = {}, {}, {}
-    for i, it in ipairs(file_commits) do
-      before[it.ref] = { ref = it.ref .. "^", path = (file_commits[i + 1] or it).path }
+    local at, lnums = {}, {}
+    for _, it in ipairs(file_commits) do
       at[it.ref] = it.path
     end
     for _, it in ipairs(items) do
@@ -615,7 +612,7 @@ local function show_history(by_line, ask_branch)
       title = ("%s (%s)"):format(title, branch),
       keep_diff = true,
       branch = branch,
-      left = function(commit) return before[commit] or { ref = commit .. "^" } end,
+      left = live_diff.history_left(file_commits),
       line = by_line and function(commit) return lnums[commit] end or nil,
       on_ref = function(commit) revision_label.set(tab, path, commit) end,
     })

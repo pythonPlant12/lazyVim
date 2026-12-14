@@ -1,5 +1,6 @@
 -- LazyGit <-> Neovim integration: in LazyGit, e opens the file in this tab, E
--- in a new tab, D its diff in a new tab, through the entry point (open_file).
+-- in a new tab, D its diff in a new tab (in a commit's files: the commit's own
+-- change; C compares with the working file), through the entry point (open_file).
 -- Called by
 -- scripts/lazygit-edit through nvim --remote. Also starts LazyGit (<C-g>g)
 -- and shows a commit in it (L in a commit list).
@@ -55,7 +56,7 @@ local function watch_diff_base(buf)
   })
 end
 
--- First message of e/E/D (args: commit, source, refs, new_tab, diff, folder): keep them, then
+-- First message of e/E/D/C (args: commit, source, refs, new_tab, diff, folder): keep them, then
 -- press LazyGit's edit (M.edit). The on-screen "Diff files (<hash>|stash@{N}"
 -- title wins over SelectedCommit, which is wrong for a stash or in the patch view.
 -- The last title counts: lines above may be scrollback. A narrow panel cuts
@@ -76,7 +77,7 @@ function M.expect(args)
         source = (title or ""):match("^stash@") and "stash" or args.source,
         refs = args.refs,
         new_tab = args.new_tab ~= nil,
-        diff = args.diff ~= nil,
+        diff = args.diff,
         at = vim.uv.now(),
       }
       return vim.api.nvim_chan_send(vim.bo[buf].channel, EDIT_KEY)
@@ -94,7 +95,8 @@ end
 -- LazyGit config for e/E/D, in its own file after the user's config.yml (Snacks'
 -- YAML cannot hold custom commands). LazyGit's edit adds <f12>; E replaces "edit hunk".
 -- D in the Files panel stays LazyGit's reset menu. D in a conflicted file diffs it, markers
--- included, against HEAD.
+-- included, against HEAD. In a commit's files D shows the commit's own change and C
+-- (cherry-pick copy in Commits only) compares with the working file.
 function M.configure_lazygit()
   local file = M.instance_file("lazygit-edit.yml")
   local files = vim.env.LG_CONFIG_FILE or ""
@@ -103,18 +105,21 @@ function M.configure_lazygit()
   local expect = ("python3 %s --expect"):format(vim.fn.shellescape(vim.fn.stdpath("config") .. "/scripts/lazygit-edit"))
   local commands = {}
   for _, c in ipairs({
-    { context = "files, staging, stagingSecondary", diff_context = "staging, stagingSecondary, mergeConflicts", args = "{{if not .SelectedFile}} folder=1{{end}}" },
+    { context = "files, staging, stagingSecondary, mergeConflicts", diff_context = "staging, stagingSecondary, mergeConflicts", args = "{{if not .SelectedFile}} folder=1{{end}}" },
     -- SelectedCommit is the very SelectedReflogCommit object when the view
     -- was opened from the reflog, SelectedSubCommit from a branch's commits.
     -- Which panel opened those is unknown: refs lists the local branch, remote
     -- branch and tag selections.
-    { context = "commitFiles, patchBuilding", args = " commit={{.SelectedCommit.Hash}}{{if eq .SelectedCommit .SelectedReflogCommit}} source=reflog{{end}}"
+    { context = "commitFiles, patchBuilding", commit_diff = true, args = " commit={{.SelectedCommit.Hash}}{{if eq .SelectedCommit .SelectedReflogCommit}} source=reflog{{end}}"
       .. "{{if eq .SelectedCommit .SelectedSubCommit}} refs={{with .SelectedLocalBranch}}{{.Name}}{{end}},{{with .SelectedRemoteBranch}}{{.RemoteName}}/{{.Name}}{{end}},{{with .SelectedTag}}{{.Name}}{{end}}{{end}}"
       .. "{{if not .SelectedCommitFile}} folder=1{{end}}" },
   }) do
     table.insert(commands, { key = "e", context = c.context, command = expect .. c.args, description = "Open in Neovim" })
     table.insert(commands, { key = "E", context = c.context, command = expect .. c.args .. " new_tab=1", description = "Open in a new Neovim tab" })
-    table.insert(commands, { key = "D", context = c.diff_context or c.context, command = expect .. c.args .. " new_tab=1 diff=1", description = "Diff in a new Neovim tab" })
+    table.insert(commands, { key = "D", context = c.diff_context or c.context, command = expect .. c.args .. " new_tab=1 diff=" .. (c.commit_diff and "commit" or "1"), description = "Diff in a new Neovim tab" })
+    if c.commit_diff then
+      table.insert(commands, { key = "C", context = c.context, command = expect .. c.args .. " new_tab=1 diff=1", description = "Compare with the working file in a new Neovim tab" })
+    end
   end
   -- JSON is YAML.
   vim.fn.writefile({ vim.json.encode({
@@ -468,11 +473,12 @@ local function branch_of(commit, refs, cwd)
   end
 end
 
--- Entry point of lazygit's e/E/D: the plain file, with diff a revision diff or
+-- Entry point of lazygit's e/E/D/C: the plain file, with diff a revision diff or
 -- a diff against HEAD, or the revision file alone. opts: path (the file's name
--- at the commit), line, commit, source, refs (comma list), new_tab, diff, base
--- (the ref of LazyGit's diffing mode: D compares it with the commit, or with
--- the working file without one).
+-- at the commit), line, commit, source, refs (comma list), new_tab, diff
+-- ("commit": the commit's own change, as in the file history), base (the ref
+-- of LazyGit's diffing mode: D/C compare it with the commit, or with the
+-- working file without one).
 function M.open_file(opts)
   local abs = vim.fn.fnamemodify(opts.path, ":p")
   local live_diff = require("features.live_diff")
@@ -516,17 +522,40 @@ function M.open_file(opts)
   -- D on a commit selects the last change to the file before it, so the
   -- diff holds the commit's own changes. None (root, or the commit added or
   -- renamed the file): the commit itself.
-  local before = commit and (live_diff.list_commits(commit .. "^", 1, cwd, abs) or {})[1]
   local base = opts.base and rev_parse(opts.base)
-  if commit == head and not base then
-    commit = nil
-  end
   -- The source belongs to the commit lazygit gave, not to others in the list.
   local function source_of(ref)
     return commit and vim.startswith(commit, (ref:gsub("%^$", ""))) and source or nil
   end
-
   local tab = vim.api.nvim_get_current_tabpage()
+  local on_quit = opts.new_tab and function()
+    if vim.api.nvim_tabpage_is_valid(tab) and #vim.api.nvim_list_tabpages() > 1 then
+      vim.cmd.tabclose(vim.api.nvim_tabpage_get_number(tab))
+    end
+  end or nil
+
+  if opts.diff == "commit" and commit and not base then
+    local items = live_diff.list_commits(commit, 150, cwd, work) or {}
+    return live_diff.pick({
+      items = items,
+      title = "Commit diff",
+      keep_diff = true,
+      left = live_diff.history_left(items),
+      select = commit,
+      focus_diff = true,
+      line = tonumber(opts.line),
+      esc_keeps_diff = true,
+      on_ref = function(ref) label.set(tab, work, ref, source_of(ref)) end,
+      branch = source_of,
+      on_quit = on_quit,
+    })
+  end
+
+  local before = commit and (live_diff.list_commits(commit .. "^", 1, cwd, abs) or {})[1]
+  if commit == head and not base then
+    commit = nil
+  end
+
   -- Untracked and unchanged files have nothing to diff against HEAD.
   if not base and not commit and not before and (not head or vim.system({ "git", "diff", "--quiet", "HEAD", "--", work }, { cwd = cwd }):wait().code == 0) then
     return
@@ -552,17 +581,13 @@ function M.open_file(opts)
       label.set(tab, work, ref, source_of(ref))
     end,
     branch = source_of,
-    on_quit = opts.new_tab and function()
-      if vim.api.nvim_tabpage_is_valid(tab) and #vim.api.nvim_list_tabpages() > 1 then
-        vim.cmd.tabclose(vim.api.nvim_tabpage_get_number(tab))
-      end
-    end or nil,
+    on_quit = on_quit,
   })
 end
 
 -- Second message: LazyGit's edit with the path and line. After a recent e/E/D
--- it opens through the entry point; otherwise (merge conflicts, the config
--- file) it opens the file in this tab as before.
+-- it opens through the entry point; otherwise (the config file) it opens the
+-- file in this tab as before.
 function M.edit(path, line)
   follow_lazygit()
   local p = pending
