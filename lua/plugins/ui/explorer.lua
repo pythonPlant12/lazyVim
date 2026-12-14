@@ -308,6 +308,40 @@ return {
       opts.filesystem.window.fuzzy_finder_mappings = opts.filesystem.window.fuzzy_finder_mappings or {}
       opts.filesystem.window.fuzzy_finder_mappings["<Left>"] = collapse_or_parent
       opts.filesystem.window.fuzzy_finder_mappings["<Right>"] = expand_dir
+      -- m: the path is relative to the parent folder of the node, also for a
+      -- directory (Neo-tree takes the directory itself, so `src/` meant
+      -- `bin/src/` when moving `bin`). Like `mv`, a path that ends in `/` or
+      -- names an existing directory moves the node into it.
+      opts.filesystem.commands.move = function(state)
+        local node = state.tree:get_node()
+        if not node or node.type == "message" then
+          return
+        end
+        local utils = require("neo-tree.utils")
+        local source = node.path
+        local parent, name = utils.split_path(source)
+        require("neo-tree.ui.inputs").input('Move "' .. name .. '" to:', name, function(input)
+          if not input or vim.trim(input) == "" then
+            return
+          end
+          input = vim.fn.expand(vim.trim(input))
+          local dest = vim.fs.normalize(vim.startswith(input, "/") and input or parent .. "/" .. input)
+          if dest == source then
+            return
+          end
+          if input:sub(-1) == "/" or vim.fn.isdirectory(dest) == 1 then
+            dest = dest .. "/" .. name
+          end
+          if vim.startswith(dest, source .. "/") then
+            vim.notify("Cannot move " .. name .. " into itself", vim.log.levels.WARN)
+            return
+          end
+          local fs = require("neo-tree.sources.filesystem")
+          require("neo-tree.sources.filesystem.lib.fs_actions").move_node(
+            source, dest, utils.wrap(fs.focus_destination_children, state), parent
+          )
+        end)
+      end
       -- Run grug-far scoped to the selected file/directory from Neo-tree.
       opts.filesystem.commands.grug_far_search_node = function(state)
         local node = state.tree:get_node()
