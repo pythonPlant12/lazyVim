@@ -1,6 +1,8 @@
 -- f/F/t/T across lines: to the next (f/t) or previous (F/T) occurrence of a
--- char anywhere in the buffer, t/T stopping one char before it. ; repeats the
--- last one, , in the other direction. Rows are 0-based, columns 0-based bytes.
+-- char anywhere in the buffer, t/T stopping one char before it. f/t on a
+-- closing bracket and F/T on an opening one go to the bracket of the scope
+-- around the cursor. ; repeats the last one, , in the other direction. Rows
+-- are 0-based, columns 0-based bytes.
 local M = {}
 
 local last
@@ -25,25 +27,44 @@ function M.step(row, col, forward)
   end
 end
 
--- The first char after (forward) or the last before (row, col) that is char.
-local function find(char, forward, row, col)
-  if forward then
-    for r = row, vim.api.nvim_buf_line_count(0) - 1 do
-      local s = line_at(r):find(char, r == row and col + 2 or 1, true)
-      if s then return r, s - 1 end
-    end
-    return
-  end
-  for r = row, 0, -1 do
-    local line, found, init = line_at(r), nil, 1
-    local limit = r == row and col or #line
+-- Calls on_match(row, col, text) for each match of the Lua pattern pat after
+-- (forward) or before (row, col), nearest first, until it returns true; then
+-- returns that row and col.
+local function scan(pat, forward, row, col, on_match)
+  local stop = forward and vim.api.nvim_buf_line_count(0) - 1 or 0
+  for r = row, stop, forward and 1 or -1 do
+    local line, hits, init = line_at(r), {}, 1
     while true do
-      local s = line:find(char, init, true)
-      if not s or s > limit then break end
-      found, init = s, s + 1
+      local s, e = line:find(pat, init)
+      if not s then break end
+      if r ~= row or (forward and s - 1 > col) or (not forward and s - 1 < col) then hits[#hits + 1] = s end
+      init = e + 1
     end
-    if found then return r, found - 1 end
+    for i = forward and 1 or #hits, forward and #hits or 1, forward and 1 or -1 do
+      local c = hits[i] - 1
+      if on_match(r, c, line:sub(hits[i], hits[i])) then return r, c end
+    end
   end
+end
+
+local closes = { [")"] = "(", ["]"] = "[", ["}"] = "{" }
+local opens = { ["("] = ")", ["["] = "]", ["{"] = "}" }
+
+-- The next (forward) or previous char after/before (row, col). A closing
+-- bracket forward or an opening one backward is first the one of the scope
+-- around (row, col), nested pairs skipped; outside any scope the next one.
+local function find(char, forward, row, col)
+  local partner = forward and closes[char] or not forward and opens[char]
+  if partner then
+    local depth = 0
+    local r, c = scan("[" .. vim.pesc(char .. partner) .. "]", forward, row, col, function(_, _, text)
+      if text == partner then depth = depth + 1 return false end
+      if depth == 0 then return true end
+      depth = depth - 1
+    end)
+    if r then return r, c end
+  end
+  return scan(vim.pesc(char), forward, row, col, function() return true end)
 end
 
 -- Where the motion lands from the cursor; nil without a match. A repeated
