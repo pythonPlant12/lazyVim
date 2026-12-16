@@ -108,9 +108,10 @@ end
 -- <Esc> also ends a multicursor session (the built-in clear key, <C-l>, is the
 -- jump-forward map here).
 keymaps.set("n", "<Esc>", function()
+  require("features.hover").close()
   require("keymaps.multicursor").clear()
   vim.cmd.nohlsearch()
-end, { desc = "Clear search highlight and multicursors" })
+end, { desc = "Clear search highlight, multicursors and hover popup" })
 
 -- In a diff view (or gitsigns inline preview) normal-mode n/N navigate hunks,
 -- so landing on a search match in normal mode would silently change what n

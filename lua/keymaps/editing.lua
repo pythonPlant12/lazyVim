@@ -18,9 +18,9 @@ vim.keymap.set({ "n", "i", "x", "s" }, "<C-s>", "<Nop>", { noremap = true, silen
 
 -- Macro recording is disabled: a stray q<letter> silently started recording,
 -- and blink.cmp disables ALL completion (insert, / and :) while recording.
--- q and Q are no-ops globally; q keeps its buffer-local uses (popups, resize
--- mode). The built-in multicursor Q / q= are reached from keymaps/multicursor.lua.
-vim.keymap.set("n", "q", "<Nop>", { noremap = true, silent = true, desc = "Disabled (no macro recording)" })
+-- q only closes a hover popup, Q is a no-op; q keeps its buffer-local uses (popups,
+-- resize mode). The built-in multicursor Q / q= are reached from keymaps/multicursor.lua.
+vim.keymap.set("n", "q", function() require("features.hover").close() end, { silent = true, desc = "Close hover popup (no macro recording)" })
 vim.keymap.set("n", "Q", "<Nop>", { noremap = true, silent = true, desc = "Disabled (no macro recording)" })
 
 -- Increment/decrement
