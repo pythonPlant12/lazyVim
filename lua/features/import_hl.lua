@@ -100,7 +100,8 @@ function M.setup()
       kinds[buf] = kinds[buf] or {}
       -- Keep the first color seen; declarations and uses agree on the type.
       if not kinds[buf][name] then
-        kinds[buf][name] = token_group(token, vim.bo[buf].filetype)
+        kinds[buf][name] = require("features.caps_constant").group(token, name)
+          or token_group(token, vim.bo[buf].filetype)
       end
       schedule(buf)
     end,
