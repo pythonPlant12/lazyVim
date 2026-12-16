@@ -580,10 +580,13 @@ function M.pick(picker_opts)
       vim.keymap.set("n", "q", close_with_q, { buffer = main_buf, silent = true })
       -- While the picker has focus, scrollbind doesn't act on mouse scrolls
       -- of the (unfocused) file pane; mirror them to the preview manually.
+      -- Not from the preview: its own moves scroll the file pane, and a sync
+      -- back from there puts the preview on another line inside filler.
       preview.scroll_autocmd = vim.api.nvim_create_autocmd("WinScrolled", {
         pattern = tostring(main_win),
         callback = function()
-          if vim.api.nvim_win_is_valid(main_win) and vim.api.nvim_get_current_win() ~= main_win then
+          local cur = vim.api.nvim_get_current_win()
+          if vim.api.nvim_win_is_valid(main_win) and cur ~= main_win and cur ~= preview.win then
             vim.api.nvim_win_call(main_win, function() vim.cmd("syncbind") end)
           end
         end,
