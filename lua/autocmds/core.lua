@@ -3,6 +3,7 @@ require("autocmds.window")
 require("autocmds.formatting")
 require("autocmds.window_state")
 require("autocmds.diff_wrap")
+require("features.diff_cursor").setup() -- the other diff pane's cursor stays on a shown line
 require("themes.engine") -- applies theme colors to plugin UIs (was autocmds/highlights.lua)
 require("features.import_hl").setup() -- imported names take their LSP token color
 require("features.caps_constant").setup() -- ALL_CAPS variables keep the constant color

@@ -609,6 +609,8 @@ function M.pick(picker_opts)
         first_hunk(preview.buf)
       end
     end)
+    -- Moved from the picker: no CursorMoved in the file pane.
+    require("features.diff_cursor").keep_shown(main_win)
   end
 
   -- Debounced async preview: a synchronous git show (:wait) pumps the event
