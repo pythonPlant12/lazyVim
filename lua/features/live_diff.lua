@@ -602,7 +602,10 @@ function M.pick(picker_opts)
       local line = start_line or line_of and line_of(preview.ref)
       start_line = nil
       if line then
+        -- The file may already show the line (LazyGit opened it there); the
+        -- jump then doesn't scroll and the new pane keeps its own view.
         vim.cmd(("normal! %dG"):format(line))
+        M.keep_view()
       elseif vim.api.nvim_get_current_buf() == main_buf then
         M.keep_view()
       else
