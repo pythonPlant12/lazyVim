@@ -396,7 +396,9 @@ M.groups = {
   -- HTML entities (&nbsp;).
   special_char = { from = "number", fg = { "htmlSpecialChar" } },
   -- URLs in strings and comments (underlined).
-  url = { fg = { "@string.special.url", "@string.special.url.html" } },
+  url = { fg = { "@string.special.url" } },
+  -- HTML href and src values.
+  html_url = { from = "parameter", fg = { "@string.special.url.html" } },
   -- Keywords: if, for, return, import, async, ...
   keyword = {
     langs = keyword_langs,
@@ -864,7 +866,7 @@ M.styles = {
   -- Underlined URLs and OK diagnostics.
   underline = {
     on = true,
-    underline = { "@string.special.url", "@string.special.url.html", "@markup.link.url", "DiagnosticUnderlineOk" },
+    underline = { "@string.special.url", "@markup.link.url", "DiagnosticUnderlineOk" },
   },
   -- Italic prose.
   italic = { on = true, italic = { "@markup.italic" } },
