@@ -3,6 +3,8 @@
 local M = {}
 
 local active = false
+local resize_keys = { "h", "l", "j", "k", "<Left>", "<Right>", "<Up>", "<Down>", "<Esc>", "q", "=" }
+local saved = {}
 
 -- Redraw lualine after toggling so the mode chip updates immediately.
 local function refresh_statusline()
@@ -12,17 +14,15 @@ local function refresh_statusline()
   end)
 end
 
--- Restore normal keys, including this config's inverted j/k movement.
 function M.exit()
   if not active then return end
   active = false
   vim.g.window_resize_mode = false
-  local resize_keys = { "h", "l", "j", "k", "<Left>", "<Right>", "<Up>", "<Down>", "<Esc>", "q", "=" }
   for _, k in ipairs(resize_keys) do
-    pcall(vim.keymap.del, "n", k, { buffer = false })
+    pcall(vim.keymap.del, "n", k)
+    if saved[k] then vim.fn.mapset(saved[k]) end
   end
-  vim.keymap.set("n", "j", "k", { silent = true })
-  vim.keymap.set("n", "k", "j", { silent = true })
+  saved = {}
   vim.api.nvim_echo({}, false, {})
   refresh_statusline()
 end
@@ -32,6 +32,9 @@ function M.enter()
   if active then return end
   active = true
   vim.g.window_resize_mode = true
+  for _, m in ipairs(vim.api.nvim_get_keymap("n")) do
+    if vim.tbl_contains(resize_keys, m.lhs) then saved[m.lhs] = m end
+  end
   local step = 3
   local map = vim.keymap.set
   local o = { nowait = true, silent = true }
