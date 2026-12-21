@@ -213,6 +213,8 @@ return {
             hidden = true,
             ignored = true,
             exclude = picker_open.excludes,
+            transform = picker_open.mark_deps,
+            sort = { fields = { "deps", "score:desc", "#text", "idx" } },
             win = {
               input = {
                 keys = {

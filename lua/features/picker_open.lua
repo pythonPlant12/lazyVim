@@ -23,6 +23,26 @@ M.excludes = {
   ".claude",
 }
 
+-- Dependency and cache folders. The file picker lists files under them after the rest.
+local dep_dirs = {}
+for _, dir in ipairs({
+  "node_modules", "bower_components", "site-packages", "dist-packages", "__pycache__", "_vendor", "vendor",
+  "venv", ".venv", ".tox", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".cargo", ".rustup", ".bun",
+  ".npm", ".pnpm-store", ".yarn", ".gradle", ".m2", ".cache", ".next", ".nuxt", "Pods",
+}) do
+  dep_dirs[dir] = true
+end
+
+function M.mark_deps(item)
+  item.deps = 0
+  for dir in item.file:gmatch("([^/]+)/") do
+    if dep_dirs[dir] then
+      item.deps = 1
+      break
+    end
+  end
+end
+
 -- Remove LazyVim's default LazyGit key from picker specs; custom Git maps own it.
 function M.remove_gl_key(_, keys)
   return vim.tbl_filter(function(k)
