@@ -279,7 +279,7 @@ function M.add_stub_for_class(class_name, bufnr)
   if ok then
     vim.notify("Added stub for class '" .. class_name .. "' to " .. vim.fn.fnamemodify(stub_file, ":~"), vim.log.levels.INFO)
     for _, client in ipairs(vim.lsp.get_clients({ bufnr = bufnr, name = "basedpyright" })) do
-      client.notify("workspace/didChangeWatchedFiles", {
+      client:notify("workspace/didChangeWatchedFiles", {
         changes = { { uri = vim.uri_from_fname(stub_file), type = 2 } },
       })
     end
@@ -369,7 +369,7 @@ function M._finish_add_stub(attr, module_path, bufnr)
   if ok then
     vim.notify("Added stub for '" .. attr .. "' to " .. vim.fn.fnamemodify(stub_file, ":~"), vim.log.levels.INFO)
     for _, client in ipairs(vim.lsp.get_clients({ bufnr = bufnr, name = "basedpyright" })) do
-      client.notify("workspace/didChangeWatchedFiles", {
+      client:notify("workspace/didChangeWatchedFiles", {
         changes = { { uri = vim.uri_from_fname(stub_file), type = 2 } },
       })
     end

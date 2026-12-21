@@ -8,10 +8,10 @@ return {
       local nvm_dir = vim.fn.expand("~/.nvm/versions/node")
       local best_major, best_minor, best_patch = 0, 0, 0
       local best_path = nil
-      local handle = vim.loop.fs_scandir(nvm_dir)
+      local handle = vim.uv.fs_scandir(nvm_dir)
       if handle then
         while true do
-          local name, typ = vim.loop.fs_scandir_next(handle)
+          local name, typ = vim.uv.fs_scandir_next(handle)
           if not name then break end
           if typ == "directory" then
             local major, minor, patch = name:match("^v(%d+)%.(%d+)%.(%d+)$")

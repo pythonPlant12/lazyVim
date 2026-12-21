@@ -344,7 +344,7 @@ return {
 
       local function find_in_path(executable)
         local path_env = vim.env.PATH or ""
-        local sep = (vim.loop.os_uname().version or ""):match("Windows") and ";" or ":"
+        local sep = (vim.uv.os_uname().version or ""):match("Windows") and ";" or ":"
         for dir in path_env:gmatch("[^" .. sep .. "]+") do
           local candidate = normalize_slashes(dir) .. "/" .. executable
           if uv_is_file(candidate) then
@@ -396,7 +396,7 @@ return {
         if type(cached) == "string" and cached ~= "" then
           return cached
         end
-        return vim.loop.cwd()
+        return vim.uv.cwd()
       end
 
       local function playwright_config(path)
