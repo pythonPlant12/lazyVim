@@ -68,11 +68,17 @@ function M.open_for_buffer(_, opts)
   local name = instance_name(tabpage)
   opts = vim.deepcopy(opts or {})
   opts.prefills = normalized_prefills(opts.prefills)
+  local from = vim.api.nvim_get_current_win()
 
   local inst = focus_open_grug_window(grug_far, tabpage)
 
   if not inst and grug_far.has_instance(name) then
     inst = grug_far.get_instance(name)
+  end
+  -- grug-far records the window it opens results in (prevWin) only when it
+  -- creates its window: a reused one takes the window this search starts from.
+  if inst and inst._context and vim.bo[vim.api.nvim_win_get_buf(from)].filetype ~= "grug-far" then
+    inst._context.prevWin = from
   end
 
   if not inst then

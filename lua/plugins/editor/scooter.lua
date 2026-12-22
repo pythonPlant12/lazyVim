@@ -1,14 +1,19 @@
 ---@diagnostic disable: undefined-global
 
 -- grug-far.nvim: interactive project-wide search and replace, with custom result handling.
-local function focus_window_for_location(grug_buf, filename)
-  -- After opening a result, focus the existing file window instead of grug-far.
+-- After opening a result, focus its file window instead of grug-far: the one
+-- grug-far opened it in (prev_win) first, as another may show the same file.
+local function focus_window_for_location(grug_buf, filename, prev_win)
   if not filename or filename == "" then
     return
   end
 
   local target = vim.fn.fnamemodify(filename, ":p")
-  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+  local wins = vim.api.nvim_tabpage_list_wins(0)
+  if prev_win and vim.api.nvim_win_is_valid(prev_win) then
+    table.insert(wins, 1, prev_win)
+  end
+  for _, win in ipairs(wins) do
     local buf = vim.api.nvim_win_get_buf(win)
     local name = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ":p")
     if buf ~= grug_buf and name == target then
@@ -50,7 +55,7 @@ local function open_grug_result_and_focus(buf, fallback)
   end
 
   inst:open_location()
-  focus_window_for_location(buf, location.filename)
+  focus_window_for_location(buf, location.filename, inst._context.prevWin)
 end
 
 return {
@@ -58,6 +63,9 @@ return {
     "MagicDuck/grug-far.nvim",
     opts = {
       windowCreationCommand = "botright vsplit",
+      -- Results open in the window the search started from, not the one
+      -- next to the panel.
+      openTargetWindow = { preferredLocation = "prev" },
       -- Trim long result lines (minified build files) to keep the buffer fast.
       -- The config below stops sync from writing a trimmed line back.
       maxLineLength = 500,
