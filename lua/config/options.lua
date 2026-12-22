@@ -137,3 +137,9 @@ vim.api.nvim_create_autocmd("FileType", {
     end
   end,
 })
+
+-- The typescript parser under its own name, for JSDoc types (queries/jsdoc_type).
+local typescript_parser = vim.api.nvim_get_runtime_file("parser/typescript.so", false)[1]
+if typescript_parser then
+  pcall(vim.treesitter.language.add, "jsdoc_type", { path = typescript_parser, symbol_name = "typescript" })
+end
