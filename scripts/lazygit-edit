@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import base64
 import json
 import os
 import subprocess
@@ -52,6 +53,13 @@ def main() -> int:
         pairs = dict(arg.split("=", 1) for arg in sys.argv[2:])
         lua = "require('features.lazygit_edit').expect(_A)"
         return remote_expr(os.environ["NVIM"], f"luaeval({json.dumps(lua)}, {json.dumps(pairs)})").returncode
+
+    # LazyGit's copyToClipboardCmd: the text goes to Neovim, which keeps it for
+    # a pending E/D or puts it in the clipboard.
+    if sys.argv[1:2] == ["--copy"] and os.environ.get("NVIM"):
+        text = base64.b64encode(sys.argv[2].encode()).decode()
+        lua = "require('features.lazygit_edit').copy(vim.base64.decode(_A))"
+        return remote_expr(os.environ["NVIM"], f"luaeval({json.dumps(lua)}, {json.dumps(text)})").returncode
 
     path, line = parse_args(sys.argv[1:])
 

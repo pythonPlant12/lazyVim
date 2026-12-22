@@ -255,14 +255,20 @@ local function working_file(win)
   return path
 end
 
--- The line of buffer `target` that matches the cursor line of `win`, which
--- shows another version of the same file.
-local function matching_line(win, target)
-  local buf, lnum = vim.api.nvim_win_get_buf(win), vim.api.nvim_win_get_cursor(win)[1]
-  if buf == target then return lnum end
-  local function text(b) return table.concat(vim.api.nvim_buf_get_lines(b, 0, -1, false), "\n") .. "\n" end
+local function lines_of(buf) return vim.api.nvim_buf_get_lines(buf, 0, -1, false) end
+
+-- The changes between two versions of a file (lists of lines), as
+-- vim.text.diff's { from, count, to, to_count } indices.
+local function hunks(from, to)
+  local function text(lines) return table.concat(lines, "\n") .. "\n" end
+  return vim.text.diff(text(from), text(to), { result_type = "indices" })
+end
+
+-- The line of `to` that matches line `lnum` of `from`, two versions of the
+-- same file as lists of lines.
+function M.matching_line(from, lnum, to)
   local offset = 0
-  for _, hunk in ipairs(vim.text.diff(text(buf), text(target), { result_type = "indices" })) do
+  for _, hunk in ipairs(hunks(from, to)) do
     local from, count, to, to_count = unpack(hunk)
     -- An empty side names the line before the gap.
     if count == 0 then from = from + 1 end
@@ -272,6 +278,37 @@ local function matching_line(win, target)
     offset = to + to_count - from - count
   end
   return lnum + offset
+end
+
+-- The first line of `new` that holds the patch lines LazyGit copied (sel:
+-- with their +/-/space prefixes when both + and - lines are in it, else
+-- without), else the line matching where they are in `old` (the other side,
+-- optional). A place inside a change between the two wins over the others.
+function M.selection_line(sel, new, old)
+  local lines = vim.split((sel:gsub("\n$", "")), "\n", { plain = true })
+  local function has(prefix) return vim.iter(lines):any(function(l) return l:sub(1, 1) == prefix end) end
+  local function side(pattern)
+    if not (has("+") and has("-")) then return lines end
+    return vim.iter(lines):filter(function(l) return l:match(pattern) end):map(function(l) return l:sub(2) end):totable()
+  end
+  local changes = old and hunks(old, new) or {}
+  -- Starts of `block` in `list`, those inside a change first; i picks the
+  -- side of the change indices (1: old, 3: new).
+  local function find(block, list, i)
+    local inside, other = {}, {}
+    for at = 1, #list - #block + 1 do
+      if #block > 0 and vim.deep_equal(vim.list_slice(list, at, at + #block - 1), block) then
+        local hit = vim.iter(changes):any(function(h) return at <= h[i] + math.max(h[i + 1], 1) and h[i] <= at + #block - 1 end)
+        table.insert(hit and inside or other, at)
+      end
+    end
+    return inside[1], other[1]
+  end
+  local new_in, new_any = find(side("^[+ ]"), new, 3)
+  local old_in, old_any
+  if old then old_in, old_any = find(side("^[- ]"), old, 1) end
+  local function from_old(at) return at and M.matching_line(old, at, new) end
+  return new_in or from_old(old_in) or new_any or from_old(old_any)
 end
 
 -- A diff view names each of its windows here: closers[win](line) closes the
@@ -288,7 +325,7 @@ function M.open_working_file(win)
   end
   local target = vim.fn.bufadd(path)
   vim.fn.bufload(target)
-  close(matching_line(win, target))
+  close(M.matching_line(lines_of(vim.api.nvim_win_get_buf(win)), vim.api.nvim_win_get_cursor(win)[1], lines_of(target)))
 end
 
 local function first_hunk(other_buf)
@@ -534,6 +571,7 @@ function M.pick(picker_opts)
 
   local line_of = type(picker_opts.line) == "function" and picker_opts.line or nil
   local start_line = not line_of and picker_opts.line or nil
+  local start_selection = picker_opts.selection
   -- Put `lines` into a read-only revision buffer (a new one if buf is not
   -- valid) and return it.
   local function revision_buf(buf, lines)
@@ -595,12 +633,17 @@ function M.pick(picker_opts)
       -- Content changed under an existing diff; recompute it.
       vim.api.nvim_win_call(main_win, function() vim.cmd("diffupdate") end)
     end
-    -- The caller's line wins (start_line: for the first diff only). Without
-    -- one the working file keeps its view, and a revision in the right pane,
-    -- new on every hover, starts on its first hunk.
+    -- The caller's patch lines (start_selection) or line (start_line, a line
+    -- of the working file, on the same text when a revision is in the right
+    -- pane) win, for the first diff only. Without them the working file keeps
+    -- its view, and a revision in the right pane, new on every hover, starts
+    -- on its first hunk.
     vim.api.nvim_win_call(main_win, function()
-      local line = start_line or line_of and line_of(preview.ref)
-      start_line = nil
+      local right = lines_of(0)
+      local line = start_selection and M.selection_line(start_selection, right, lines_of(preview.buf))
+        or start_line and M.matching_line(lines_of(main_buf), start_line, right)
+        or line_of and line_of(preview.ref)
+      start_line, start_selection = nil, nil
       if line then
         -- The file may already show the line (LazyGit opened it there); the
         -- jump then doesn't scroll and the new pane keeps its own view.

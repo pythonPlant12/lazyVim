@@ -9,6 +9,9 @@ local M = {}
 -- LazyGit's own edit action, moved to <f12> (raw terminal bytes) by the
 -- config below, so custom e/E/D can press it after they sent their message.
 local EDIT_KEY = "\27[24~"
+-- LazyGit's copy of the selected patch lines, also on <f11>: E/D from a patch
+-- press it before the edit, as LazyGit's line is 0 for a file renamed since.
+local COPY_KEY = "\27[23~"
 
 -- The commit, source and target from the last e/E/D, until LazyGit's edit
 -- sends the path and line.
@@ -56,7 +59,8 @@ local function watch_diff_base(buf)
   })
 end
 
--- First message of e/E/D/C (args: commit, source, refs, new_tab, diff, folder): keep them, then
+-- First message of e/E/D/C (args: commit, source, refs, new_tab, diff, folder,
+-- hunk: from a patch, whose selected lines come first through M.copy): keep them, then
 -- press LazyGit's edit (M.edit). The on-screen "Diff files (<hash>|stash@{N}"
 -- title wins over SelectedCommit, which is wrong for a stash or in the patch view.
 -- The last title counts: lines above may be scrollback. A narrow panel cuts
@@ -78,10 +82,21 @@ function M.expect(args)
         refs = args.refs,
         new_tab = args.new_tab ~= nil,
         diff = args.diff,
+        hunk = args.hunk ~= nil,
         at = vim.uv.now(),
       }
-      return vim.api.nvim_chan_send(vim.bo[buf].channel, EDIT_KEY)
+      return vim.api.nvim_chan_send(vim.bo[buf].channel, (args.hunk and COPY_KEY or "") .. EDIT_KEY)
     end
+  end
+end
+
+-- LazyGit's copy: the selected patch lines of a pending E/D from a patch, else
+-- the clipboard.
+function M.copy(text)
+  if pending and pending.hunk and not pending.selection then
+    pending.selection = text
+  else
+    vim.fn.setreg("+", text)
   end
 end
 
@@ -102,17 +117,20 @@ function M.configure_lazygit()
   local files = vim.env.LG_CONFIG_FILE or ""
   if files:find(file, 1, true) then return end
 
-  local expect = ("python3 %s --expect"):format(vim.fn.shellescape(vim.fn.stdpath("config") .. "/scripts/lazygit-edit"))
+  local script = vim.fn.shellescape(vim.fn.stdpath("config") .. "/scripts/lazygit-edit")
+  local expect = ("python3 %s --expect"):format(script)
+  -- SelectedCommit is the very SelectedReflogCommit object when the view
+  -- was opened from the reflog, SelectedSubCommit from a branch's commits.
+  -- Which panel opened those is unknown: refs lists the local branch, remote
+  -- branch and tag selections.
+  local commit_args = " commit={{.SelectedCommit.Hash}}{{if eq .SelectedCommit .SelectedReflogCommit}} source=reflog{{end}}"
+    .. "{{if eq .SelectedCommit .SelectedSubCommit}} refs={{with .SelectedLocalBranch}}{{.Name}}{{end}},{{with .SelectedRemoteBranch}}{{.RemoteName}}/{{.Name}}{{end}},{{with .SelectedTag}}{{.Name}}{{end}}{{end}}"
+    .. "{{if not .SelectedCommitFile}} folder=1{{end}}"
   local commands = {}
   for _, c in ipairs({
     { context = "files, staging, stagingSecondary, mergeConflicts", diff_context = "staging, stagingSecondary, mergeConflicts", args = "{{if not .SelectedFile}} folder=1{{end}}" },
-    -- SelectedCommit is the very SelectedReflogCommit object when the view
-    -- was opened from the reflog, SelectedSubCommit from a branch's commits.
-    -- Which panel opened those is unknown: refs lists the local branch, remote
-    -- branch and tag selections.
-    { context = "commitFiles, patchBuilding", commit_diff = true, args = " commit={{.SelectedCommit.Hash}}{{if eq .SelectedCommit .SelectedReflogCommit}} source=reflog{{end}}"
-      .. "{{if eq .SelectedCommit .SelectedSubCommit}} refs={{with .SelectedLocalBranch}}{{.Name}}{{end}},{{with .SelectedRemoteBranch}}{{.RemoteName}}/{{.Name}}{{end}},{{with .SelectedTag}}{{.Name}}{{end}}{{end}}"
-      .. "{{if not .SelectedCommitFile}} folder=1{{end}}" },
+    { context = "commitFiles", commit_diff = true, args = commit_args },
+    { context = "patchBuilding", commit_diff = true, args = commit_args .. " hunk=1" },
   }) do
     table.insert(commands, { key = "e", context = c.context, command = expect .. c.args, description = "Open in Neovim" })
     table.insert(commands, { key = "E", context = c.context, command = expect .. c.args .. " new_tab=1", description = "Open in a new Neovim tab" })
@@ -123,7 +141,8 @@ function M.configure_lazygit()
   end
   -- JSON is YAML.
   vim.fn.writefile({ vim.json.encode({
-    keybinding = { universal = { edit = { "e", "<f12>" } }, main = { editSelectHunk = "<disabled>" } },
+    keybinding = { universal = { edit = { "e", "<f12>" }, copyToClipboard = { "<c-o>", "<f11>" } }, main = { editSelectHunk = "<disabled>" } },
+    os = { copyToClipboardCmd = ("python3 %s --copy {{text}}"):format(script) },
     customCommands = commands,
   }) }, file)
 
@@ -481,6 +500,10 @@ end
 -- working file without one).
 function M.open_file(opts)
   local abs = vim.fn.fnamemodify(opts.path, ":p")
+  -- LazyGit maps the line onto the working file; 0 when the file is not
+  -- there under that name, which leaves no line.
+  local line = tonumber(opts.line)
+  line = line and line > 0 and line or nil
   local live_diff = require("features.live_diff")
   local label = require("features.revision_label")
   local diff_bar = require("features.diff_bar")
@@ -494,6 +517,20 @@ function M.open_file(opts)
   if commit and not vim.uv.fs_stat(abs) then
     work = cwd .. "/" .. renamed_since(live_diff.relpath(cwd, abs), commit, cwd)
   end
+  -- From a patch the selected lines place the cursor, as LazyGit's line is 0
+  -- there for a file renamed since: found in the file at the commit (the
+  -- parent holds removed lines), on the same text in `lines`.
+  local function selected(lines)
+    if not opts.selection then return end
+    local function show(rev)
+      local res = vim.system({ "git", "show", rev .. ":" .. live_diff.relpath(cwd, abs) }, { cwd = cwd, text = true }):wait()
+      return res.code == 0 and vim.split((res.stdout:gsub("\n$", "")), "\n", { plain = true }) or nil
+    end
+    local rev = commit and show(commit)
+    local at = rev and live_diff.selection_line(opts.selection, rev, show(commit .. "^"))
+    if at then return live_diff.matching_line(rev, at, lines) end
+    return live_diff.selection_line(opts.selection, lines)
+  end
   -- Without a working file the revision file opens alone, even for HEAD (the
   -- Files panel, or the commit that deleted it).
   if (commit or head) and not vim.uv.fs_stat(work) then
@@ -502,7 +539,7 @@ function M.open_file(opts)
         return vim.notify(("%s did not exist at %s"):format(opts.path, opts.commit or "HEAD"), vim.log.levels.WARN)
       end
       local win
-      local buf = open_revision(abs, lines, opts.line, opts.new_tab, function(w)
+      local buf = open_revision(abs, lines, line or selected(lines), opts.new_tab, function(w)
         win = w
         diff_bar.show(win, nil, cwd, { path = abs, ref = shown, branch = source })
       end)
@@ -516,7 +553,8 @@ function M.open_file(opts)
     end)
   end
 
-  if opts.new_tab then open_new_tab(work, opts.line) else open_this_tab(work, opts.line) end
+  if not line and opts.selection then line = selected(vim.fn.readfile(work)) end
+  if opts.new_tab then open_new_tab(work, line) else open_this_tab(work, line) end
   if not opts.diff then return end
 
   -- D on a commit selects the last change to the file before it, so the
@@ -525,7 +563,7 @@ function M.open_file(opts)
   local base = opts.base and rev_parse(opts.base)
   -- The source belongs to the commit lazygit gave, not to others in the list.
   local function source_of(ref)
-    return commit and vim.startswith(commit, (ref:gsub("%^$", ""))) and source or nil
+    return ref and commit and vim.startswith(commit, (ref:gsub("%^$", ""))) and source or nil
   end
   local tab = vim.api.nvim_get_current_tabpage()
   local on_quit = opts.new_tab and function()
@@ -535,7 +573,7 @@ function M.open_file(opts)
   end or nil
 
   if opts.diff == "commit" and commit and not base then
-    local items = live_diff.list_commits(commit, 150, cwd, work) or {}
+    local items = live_diff.list_commits(commit, 150, cwd, abs) or {}
     return live_diff.pick({
       items = items,
       title = "Commit diff",
@@ -543,7 +581,8 @@ function M.open_file(opts)
       left = live_diff.history_left(items),
       select = commit,
       focus_diff = true,
-      line = tonumber(opts.line),
+      line = line,
+      selection = opts.selection,
       esc_keeps_diff = true,
       on_ref = function(ref) label.set(tab, work, ref, source_of(ref)) end,
       branch = source_of,
@@ -564,14 +603,16 @@ function M.open_file(opts)
     -- Commits of the file reachable from HEAD or from the commit, HEAD first.
     -- With a base the commit itself comes first: the right pane starts on the
     -- file as that commit has it, whichever commit changed it last.
-    items = live_diff.with_branch_head(live_diff.list_commits({ "HEAD", commit }, 150, cwd, work) or {}, base and commit or "HEAD", cwd),
+    items = live_diff.with_branch_head(live_diff.list_commits({ "HEAD", commit }, 150, cwd, work) or {}, base and commit or "HEAD", cwd,
+      live_diff.relpath(cwd, base and commit and abs or work)),
     title = base and ("Compare %s with"):format(opts.base) or "Diff against commit",
     keep_diff = true,
     worktree_row = true,
     left = base and { ref = base, branch = branch_of(base, opts.base, cwd), path = live_diff.path_at(base, live_diff.relpath(cwd, work), cwd) } or nil,
     select = base and (commit or "working") or before and before.ref or commit or head,
     focus_diff = true,
-    line = tonumber(opts.line) or 1,
+    line = line or not base and 1 or nil,
+    selection = opts.selection,
     esc_keeps_diff = true,
     -- `file @base..@commit` or `file @base..working` with a base; else no
     -- label for HEAD or a closed diff.
@@ -595,7 +636,7 @@ function M.edit(path, line)
   if not p or vim.uv.now() - p.at > 5000 then
     return open_this_tab(path, line)
   end
-  M.open_file({ path = path, line = line, commit = p.commit, source = p.source, refs = p.refs, new_tab = p.new_tab, diff = p.diff, base = p.base })
+  M.open_file({ path = path, line = line, commit = p.commit, source = p.source, refs = p.refs, new_tab = p.new_tab, diff = p.diff, base = p.base, selection = p.selection })
 end
 
 return M
