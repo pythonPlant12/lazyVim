@@ -489,7 +489,9 @@ keymaps.set("n", "<leader>fo", function()
   vim.notify("Opened externally: " .. vim.fn.fnamemodify(path, ":t"), vim.log.levels.INFO, { title = "Open File" })
 end, { desc = "Open file externally" })
 
-keymaps.set("n", "<C-m>", vim.lsp.buf.hover, { desc = "Show hover information" })
+keymaps.set("n", "<CR>", function()
+  return vim.bo.modifiable and vim.bo.buftype == "" and "i<CR><Esc>^" or "<CR>"
+end, { expr = true, desc = "Split line at cursor" })
 keymaps.set("i", "<C-n>", function() require("blink.cmp").show() end, { desc = "Show suggestions" })
 keymaps.set("i", "<C-a>", function() require("blink.cmp").show({ providers = { "copilot" } }) end, { desc = "Show Copilot suggestions only" })
 -- Shift+Enter: open a new line below and land on it, like `o` but staying in
