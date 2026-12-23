@@ -67,7 +67,8 @@ local function command_check_lsp()
   vim.notify(table.concat(lines, "\n"), vim.log.levels.INFO, { title = "CheckLsp" })
 end
 
--- Guard against stale/out-of-range inlay hints from servers after fast buffer edits.
+-- Clamp out-of-range inlay hint positions from servers after fast buffer edits.
+-- Neovim drops responses for older buffer versions itself.
 local function install_inlay_hint_guard()
   if not vim.lsp.inlay_hint or vim.g.inlay_hint_guard_installed then
     return
@@ -75,7 +76,6 @@ local function install_inlay_hint_guard()
 
   vim.g.inlay_hint_guard_installed = true
   local original_on_inlayhint = vim.lsp.inlay_hint.on_inlayhint
-  local versions = {}
 
   vim.lsp.inlay_hint.on_inlayhint = function(err, result, ctx, ...)
     if err or not result or not ctx or not ctx.bufnr then
@@ -87,15 +87,6 @@ local function install_inlay_hint_guard()
       pcall(vim.lsp.inlay_hint.enable, false, { bufnr = bufnr })
       return original_on_inlayhint(nil, {}, ctx, ...)
     end
-
-    local version = ctx.version
-    if version ~= nil and versions[bufnr] ~= nil and versions[bufnr] ~= version then
-      pcall(vim.lsp.inlay_hint.enable, false, { bufnr = bufnr })
-      if vim.g.inlay_hints_enabled ~= false then
-        pcall(vim.lsp.inlay_hint.enable, true, { bufnr = bufnr })
-      end
-    end
-    versions[bufnr] = version
 
     if type(result) ~= "table" or not vim.api.nvim_buf_is_loaded(bufnr) then
       return original_on_inlayhint(err, result, ctx, ...)
