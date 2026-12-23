@@ -114,8 +114,14 @@ end
 -- (cherry-pick copy in Commits only) compares with the working file.
 function M.configure_lazygit()
   local file = M.instance_file("lazygit-edit.yml")
-  local files = vim.env.LG_CONFIG_FILE or ""
-  if files:find(file, 1, true) then return end
+  if (vim.env.LG_CONFIG_FILE or ""):find(file, 1, true) and vim.uv.fs_stat(file) then return end
+  -- LG_CONFIG_FILE comes from the environment, also after :restart or from a parent Neovim:
+  -- drop the files of any Neovim's temp folder (deleted when it quits) and any missing file.
+  local tmp_root = vim.fs.dirname(instance_dir)
+  local files = vim.tbl_filter(function(f)
+    return vim.fs.dirname(vim.fs.dirname(f)) ~= tmp_root and vim.uv.fs_stat(f) ~= nil
+  end, vim.split(vim.env.LG_CONFIG_FILE or "", ",", { trimempty = true }))
+  vim.fn.mkdir(instance_dir, "p")
 
   local script = vim.fn.shellescape(vim.fn.stdpath("config") .. "/scripts/lazygit-edit")
   local expect = ("python3 %s --expect"):format(script)
@@ -147,11 +153,12 @@ function M.configure_lazygit()
   }) }, file)
 
   -- Snacks adds the user's config.yml only when LG_CONFIG_FILE is empty.
-  if files == "" then
+  if #files == 0 then
     local user = vim.split(vim.fn.system({ "lazygit", "-cd" }), "\n")[1] .. "/config.yml"
-    files = vim.uv.fs_stat(user) and user or ""
+    if vim.uv.fs_stat(user) then files = { user } end
   end
-  vim.env.LG_CONFIG_FILE = (files == "" and "" or files .. ",") .. file
+  table.insert(files, file)
+  vim.env.LG_CONFIG_FILE = table.concat(files, ",")
 end
 
 -- Focus the LazyGit terminal window across any tab; false if not open.
@@ -181,11 +188,17 @@ local function git_common_dir(dir)
   return vim.v.shell_error == 0 and out[1] or nil
 end
 
--- The last lazygit directory when it is a worktree of the same repository.
-local function lazygit_cwd(root)
+-- The folder LazyGit was last in, if it still exists.
+local function last_lazygit_dir()
   local ok, lines = pcall(vim.fn.readfile, lazygit_dir_file)
   local last = ok and lines[1] or nil
-  if not last or last == "" or vim.fn.isdirectory(last) ~= 1 or last == root then
+  return last and vim.fn.isdirectory(last) == 1 and last or nil
+end
+
+-- The last lazygit directory when it is a worktree of the same repository.
+local function lazygit_cwd(root)
+  local last = last_lazygit_dir()
+  if not last or last == root then
     return root
   end
   local common = git_common_dir(last)
@@ -258,7 +271,10 @@ local seen = {}
 -- file; a second run finds nothing new.
 local function follow_lazygit()
   local cwd = vim.fn.getcwd()
-  local target = lazygit_cwd(cwd)
+  -- LazyGit removed the worktree Neovim was in: getcwd() is "".
+  local gone = vim.fn.isdirectory(cwd) ~= 1
+  local target = gone and last_lazygit_dir() or lazygit_cwd(cwd)
+  if not target then return end
   if target == cwd then
     local before, head = seen.head, seen.dir and git_head(seen.dir)
     seen.head = head
@@ -274,12 +290,19 @@ local function follow_lazygit()
     return
   end
 
-  local question = "%d buffer(s) have unsaved changes. Save all and switch to " .. vim.fn.fnamemodify(target, ":~") .. "?"
-  if not close_file_buffers(question, "&Save and switch\n&Stay here", function() vim.cmd("wall") end) then
+  local to = vim.fn.fnamemodify(target, ":~")
+  local closed
+  if gone then
+    -- Its files cannot be saved: their folder is deleted.
+    closed = close_file_buffers("%d buffer(s) have unsaved changes in the removed worktree. Discard them and switch to " .. to .. "?", "&Discard and switch\n&Stay here")
+  else
+    closed = close_file_buffers("%d buffer(s) have unsaved changes. Save all and switch to " .. to .. "?", "&Save and switch\n&Stay here", function() vim.cmd("wall") end)
+  end
+  if not closed then
     return
   end
 
-  local from = vim.tbl_extend("force", seen.dir == cwd and seen.head or git_head(cwd) or {}, { worktree = cwd })
+  local from = vim.tbl_extend("force", (gone or seen.dir == cwd) and seen.head or git_head(cwd) or {}, { worktree = gone and seen.dir or cwd })
   vim.cmd.cd(vim.fn.fnameescape(target))
   seen = { dir = target, head = git_head(target) }
   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
@@ -295,7 +318,10 @@ end
 -- switched to.
 function M.open_lazygit()
   M.configure_lazygit()
-  local dir = lazygit_cwd(LazyVim.root.git())
+  -- Neovim's folder was deleted (a worktree removed outside LazyGit, or "Stay here"):
+  -- LazyGit cannot start there.
+  local dir = vim.fn.isdirectory(vim.fn.getcwd()) == 1 and lazygit_cwd(LazyVim.root.git())
+    or last_lazygit_dir() or vim.uv.os_homedir()
   seen = { dir = dir, head = git_head(dir) }
   -- LazyGit draws the graph path of the selected commit in bright white (15),
   -- with no setting for it, and the hashes in yellow (3): both get the theme's
